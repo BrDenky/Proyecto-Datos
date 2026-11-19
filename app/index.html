@@ -26,7 +26,7 @@
         <span class="kpi-note" id="kpi-nat-note"></span>
       </div>
       <div class="kpi kpi-selected" id="kpi-sel">
-        <span class="kpi-label">Selected canton</span>
+        <span class="kpi-label" id="kpi-sel-label">Selected canton</span>
         <span class="kpi-value" id="kpi-sel-value">None</span>
         <span class="kpi-note" id="kpi-sel-note">Click a canton on the map or in the ranking</span>
       </div>
@@ -36,6 +36,7 @@
       <label for="canton-search" class="kpi-label">Find a canton</label>
       <div class="search-row">
         <input id="canton-search" list="canton-list" type="search" placeholder="e.g. Durán, Quito…" autocomplete="off" spellcheck="false">
+        <button id="compare-toggle" class="btn btn-toggle" type="button" aria-pressed="false" title="Compare up to 5 cantons (shortcut: Shift+click a canton)">Compare</button>
         <button id="clear-selection" class="btn btn-ghost" type="button" title="Clear selection (Esc)" disabled>Clear</button>
       </div>
       <datalist id="canton-list"></datalist>
@@ -89,8 +90,15 @@
     <section class="panel panel-rank" id="v2" aria-labelledby="v2-title">
       <div class="panel-head">
         <div>
-          <h2 id="v2-title"><span class="tag">V2</span>Ranking: highest rates in the period</h2>
+          <h2 id="v2-title"><span class="tag">V2</span><span id="v2-title-text">Ranking: highest rates in the period</span></h2>
           <p class="panel-sub" id="v2-sub">Only cantons with ≥ 20 victims · bar = rate, whisker = 95% CI · colour = trajectory group</p>
+        </div>
+        <div class="controls">
+          <div class="seg seg-small" role="radiogroup" aria-label="Ranking or comparison" id="rank-tabs" hidden>
+            <button type="button" role="radio" aria-checked="true" data-tab="rank">Ranking</button>
+            <button type="button" role="radio" aria-checked="false" data-tab="compare">Comparison</button>
+          </div>
+          <button type="button" class="btn btn-icon btn-expand" data-expand="rank" aria-pressed="false" title="Expand" aria-label="Expand">⤢</button>
         </div>
       </div>
       <div class="panel-body">
@@ -103,11 +111,15 @@
       <div class="panel-head">
         <div>
           <h2 id="v4-title"><span class="tag">V4</span>What kind: victim profile in the period</h2>
-          <p class="panel-sub"><span class="key key-nat"></span>National <span class="key key-sel"></span><span id="v4-sel-name">Selected canton</span> · share of victims</p>
+          <p class="panel-sub" id="v4-sub"><span class="key key-nat"></span>National <span class="key key-sel"></span>Selected canton · share of victims</p>
+        </div>
+        <div class="controls">
+          <button type="button" class="btn btn-icon btn-expand" data-expand="profile" aria-pressed="false" title="Expand" aria-label="Expand">⤢</button>
         </div>
       </div>
       <div class="panel-body">
         <svg id="profile" role="img" aria-label="Victim profile: weapon, motive, sex and age"></svg>
+        <div class="profile-analysis" id="profile-analysis" aria-live="polite" hidden></div>
       </div>
     </section>
   </main>

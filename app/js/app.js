@@ -25,6 +25,10 @@
   const NAT_COLOR = "#3d3d3d";
   const FADE = 0.32;
   const FOCUS_BG = "#e8e7e2"; // cantons outside the focus of a selection
+  // Comparison: up to 5 cantons, each with a colour that stays with it while it is compared.
+  // Dark, saturated hues that stay legible over the orange choropleth and the grey trajectory lines.
+  const COMPARE_COLORS = ["#1f5fa8", "#7a3aa0", "#1b7f4a", "#c2185b", "#0f8a94"];
+  const MAX_COMPARE = COMPARE_COLORS.length;
 
   // ---------------------------------------------------------------- helpers
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -98,7 +102,17 @@
     selected: null,          // canton index
     mapMode: "rate",         // "rate" | "group"
     density: false,
+    compareMode: false,      // clicks add/remove cantons to a comparison instead of selecting
+    compare: [],             // [{ i, color }] in the order they were added
+    rankTab: "rank",         // V2 in compare mode: "rank" | "compare"
+    expanded: null,          // null | "rank" | "profile": V2 or V4 takes the whole bottom row
   };
+  const compareColor = (i) => { const d = state.compare.find((c) => c.i === i); return d ? d.color : null; };
+  /** Cantons in focus: the compared ones in compare mode, otherwise the selected one. */
+  const focusSet = () => (state.compareMode ? state.compare.map((d) => d.i) : state.selected !== null ? [state.selected] : []);
+  /** Cantons the map should frame: in compare mode only from two cantons on (null = leave the view as it is). */
+  const zoomList = () => (state.compareMode ? (state.compare.length >= 2 ? state.compare.map((d) => d.i) : state.compare.length ? null : []) : focusSet());
+  const autoZoom = () => { const zl = zoomList(); if (zl) map.zoomTo(zl); };
   let period = {};           // derived per period: canton stats, national stat
   function computePeriod() {
     const stats = new Array(NC);
@@ -139,17 +153,71 @@
       </table>
       ${reliable ? "" : `<div class="warn">⚠ Fewer than ${SMALL_N} victims: rate is unreliable (wide interval).</div>`}
       ${c.unreliableGroup ? `<div class="warn">Group assignment mostly reflects the province (&lt; ${SMALL_N} victims 2014–2025).</div>` : ""}
-      <div class="hint">${state.selected === i ? "Click to deselect" : "Click to select"}</div>`;
+      <div class="hint">${state.compareMode
+        ? (compareColor(i) ? "Click to remove from the comparison" : state.compare.length >= MAX_COMPARE ? `Comparison is full (${MAX_COMPARE})` : "Click to add to the comparison")
+        : `${state.selected === i ? "Click to deselect" : "Click to select"} · Shift+click to compare`}</div>`;
   }
 
   // ---------------------------------------------------------------- selection API
   function select(i, opts = {}) {
+    if (opts.shift && !state.compareMode) {
+      // Shift+click starts a comparison with the current selection (if any) and this canton
+      const s0 = state.selected;
+      state.compareMode = true;
+      state.selected = null;
+      state.compare = s0 !== null && s0 !== i ? [{ i: s0, color: COMPARE_COLORS[0] }] : [];
+    }
+    if (state.compareMode) { toggleCompare(i, opts); return; }
     state.selected = state.selected === i && !opts.force ? null : i;
-    if (state.selected !== null) map.zoomTo(state.selected);
-    else map.resetZoom();
+    map.zoomTo(focusSet());
     renderAll("selection");
   }
-  function clearSelection() { if (state.selected !== null) { state.selected = null; map.resetZoom(); renderAll("selection"); } }
+  let compareMsg = null;
+  function toggleCompare(i, opts = {}) {
+    const k = state.compare.findIndex((d) => d.i === i);
+    if (k >= 0 && !opts.force) state.compare.splice(k, 1);
+    else if (k < 0) {
+      if (state.compare.length >= MAX_COMPARE) {
+        compareMsg = `Up to ${MAX_COMPARE} cantons: remove one to add ${C[i].name}`;
+        renderKPIs();
+        return;
+      }
+      const used = new Set(state.compare.map((d) => d.color));
+      state.compare.push({ i, color: COMPARE_COLORS.find((c) => !used.has(c)) });
+      state.rankTab = "compare";
+    }
+    compareMsg = null;
+    if (!state.compare.length) state.rankTab = "rank";
+    autoZoom();
+    renderAll("selection");
+  }
+  function setCompareMode(on) {
+    if (on === state.compareMode) return;
+    state.compareMode = on;
+    compareMsg = null;
+    if (on) {
+      state.compare = state.selected !== null ? [{ i: state.selected, color: COMPARE_COLORS[0] }] : [];
+      state.rankTab = state.compare.length ? "compare" : "rank";
+    } else {
+      // Leaving compare mode keeps the first compared canton as the selection
+      state.selected = state.compare.length ? state.compare[0].i : null;
+      state.compare = [];
+    }
+    state.selected = on ? null : state.selected;
+    autoZoom();
+    renderAll("selection");
+  }
+  function clearSelection() {
+    if (state.compareMode) {
+      if (!state.compare.length) return;
+      state.compare = []; state.rankTab = "rank"; compareMsg = null;
+    } else {
+      if (state.selected === null) return;
+      state.selected = null;
+    }
+    map.zoomTo([]);
+    renderAll("selection");
+  }
 
   function setPeriod(m0, m1, source) {
     m0 = Math.max(0, Math.min(NM - 1, m0));
@@ -208,6 +276,7 @@
         styleForZoom();
         placeLabels(ev.transform);
         drawPoints(ev.transform);
+        updateInset();
       });
     svg.call(zoom).on("dblclick.zoom", null);
     // Clicking the sea (not a canton) clears the selection; d3-zoom suppresses this click after a drag.
@@ -240,7 +309,7 @@
         .attr("class", "canton").attr("d", pathGal);
       bindCantonEvents(gInset.selectAll("path.canton"));
       draw();
-      svg.call(zoom.transform, focusTransform(state.selected)); // a resize keeps the focus on the selection
+      svg.call(zoom.transform, focusTransform(zoomList() || [])); // a resize keeps the focus on the selection
     }
 
     function bindCantonEvents(sel) {
@@ -250,7 +319,7 @@
         .on("pointerleave", hideTip)
         .on("click", (ev, f) => {
           ev.stopPropagation();
-          select(byCode.get(f.properties.code));
+          select(byCode.get(f.properties.code), { shift: ev.shiftKey });
           showTip(cantonTipHTML(byCode.get(f.properties.code)), ev);
         });
     }
@@ -278,20 +347,29 @@
       update();
     }
 
+    /** The Galápagos inset would cover the zoomed-in mainland: hide it then, unless a Galápagos canton is in focus. */
+    function updateInset() {
+      const fs = focusSet();
+      svg.classed("focus-main", k > 1.05 && fs.length > 0 && !fs.some(isGal));
+    }
+
     /** Dots for the victims of the period (only the selected canton's when one is in focus). */
     function drawPoints(t = d3.zoomTransform(svg.node())) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (!state.density || !W) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const { m0, m1, selected } = state;
-      const focus = selected !== null;
+      const { m0, m1 } = state;
+      const fs = focusSet();
+      const focus = fs.length > 0;
+      const inFocus = new Uint8Array(NC);
+      fs.forEach((i) => (inFocus[i] = 1));
       const r = Math.min(3.2, (focus ? 1.7 : 1.25) * Math.pow(t.k, 0.3));
       ctx.fillStyle = focus ? "rgba(15, 15, 15, .62)" : "rgba(25, 25, 25, .42)";
       ctx.beginPath();
       for (let j = 0; j < NP; j++) {
         const m = PTS[4 * j + 2];
-        if (m < m0 || m > m1 || (focus && PTS[4 * j + 3] !== selected)) continue;
+        if (m < m0 || m > m1 || (focus && !inFocus[PTS[4 * j + 3]])) continue;
         // Galápagos dots live in the fixed inset; mainland dots follow the zoom
         const sx = ptGal[j] ? ptX[j] : t.applyX(ptX[j]), sy = ptGal[j] ? ptY[j] : t.applyY(ptY[j]);
         if (sx < -4 || sy < -4 || sx > W + 4 || sy > H + 4) continue;
@@ -312,14 +390,15 @@
     function placeLabels(t = d3.zoomTransform(svg.node())) {
       const placed = [];
       const nodes = gLabels.selectAll("g.label").nodes().map((n) => ({ n, i: d3.select(n).datum() }));
-      const prio = (i) => (i === state.selected ? 0 : C[i].top ? 1 + (C[i].capital ? 0 : 0.5) : 3);
+      const fset = new Set(focusSet());
+      const prio = (i) => (fset.has(i) ? 0 : C[i].top ? 1 + (C[i].capital ? 0 : 0.5) : 3);
       nodes.sort((a, b) => prio(a.i) - prio(b.i));
       const fs = 1 / t.k;
       for (const { n, i } of nodes) {
         const x = +n.getAttribute("data-x"), y = +n.getAttribute("data-y");
         const sx = t.applyX(x), sy = t.applyY(y);
         const text = n.firstChild;
-        const big = i === state.selected;
+        const big = fset.has(i);
         const w = (text.__w || 40) * (big ? 1.18 : 1), h = big ? 13 : 11;
         const cands = [[6, 4], [-w - 6, 4], [-w / 2, -7], [-w / 2, 15]];
         let ok = null;
@@ -341,34 +420,38 @@
       const s = period.stats;
       const fill = (i) => (state.mapMode === "rate" ? RATE_COLORS[rateClass(s[i].rate)] : GROUP_COLORS[C[i].group]);
       const faded = (i) => (state.mapMode === "rate" ? s[i].v < SMALL_N : C[i].unreliableGroup);
-      // Focus: with a canton selected, only that canton keeps its colour (and reacts to the period)
-      const sel = state.selected;
-      const out = (i) => sel !== null && i !== sel;
+      // Focus: only the selected (or compared) cantons keep their colour and react to the period
+      const fs = focusSet();
+      const fset = new Set(fs);
+      const out = (i) => fs.length > 0 && !fset.has(i);
+      const outline = (i) => compareColor(i) || "#111";
       svg.selectAll("path.canton")
         .classed("out-of-focus", (f) => out(byCode.get(f.properties.code)))
         .attr("fill", (f) => (out(byCode.get(f.properties.code)) ? FOCUS_BG : fill(byCode.get(f.properties.code))))
         .attr("fill-opacity", (f) => { const i = byCode.get(f.properties.code); return !out(i) && faded(i) ? FADE : 1; });
-      svg.classed("focus", sel !== null);
-      // The Galápagos inset would cover the zoomed mainland canton: hide it while one is in focus
-      svg.classed("focus-main", sel !== null && !isGal(sel));
+      svg.classed("focus", fs.length > 0);
+      updateInset();
       drawPoints();
 
-      // Selected outline (drawn on top; never intercepts clicks)
-      const inMain = sel !== null && !isGal(sel);
-      gSel.selectAll("path").data(inMain ? [featByIdx[sel], featByIdx[sel]] : []).join("path")
-        .attr("class", (d, j) => (j === 0 ? "sel-outline-halo" : "sel-outline")).attr("d", path);
-      gInset.selectAll("path.sel").data(sel !== null && isGal(sel) ? [featByIdx[sel]] : []).join("path")
-        .attr("class", "sel sel-outline").attr("d", pathGal).style("fill", "none").style("stroke", "#111").style("stroke-width", 2.4).style("pointer-events", "none");
+      // Outlines of the cantons in focus (drawn on top; never intercept clicks)
+      const main = fs.filter((i) => !isGal(i));
+      gSel.selectAll("path").data(main.flatMap((i) => [{ i, halo: true }, { i, halo: false }]), (d) => `${d.i}${d.halo}`).join("path")
+        .attr("class", (d) => (d.halo ? "sel-outline-halo" : "sel-outline")).attr("d", (d) => path(featByIdx[d.i]))
+        .style("stroke", (d) => (d.halo ? null : outline(d.i)));
+      gInset.selectAll("path.sel").data(fs.filter(isGal), (i) => i).join("path")
+        .attr("class", "sel sel-outline").attr("d", (i) => pathGal(featByIdx[i])).style("fill", "none")
+        .style("stroke", (i) => outline(i)).style("stroke-width", 2.4).style("pointer-events", "none");
 
-      // Selected canton always gets a label
+      // Cantons in focus always get a label
       gLabels.selectAll("g.label.extra").remove();
-      if (inMain && !(C[sel].capital || C[sel].top)) {
-        const g = gLabels.append("g").datum(sel).attr("class", "label extra")
-          .attr("data-x", proj([C[sel].lx, C[sel].ly])[0]).attr("data-y", proj([C[sel].lx, C[sel].ly])[1]);
-        const t = g.append("text").text(C[sel].name);
+      main.filter((i) => !(C[i].capital || C[i].top)).forEach((i) => {
+        const g = gLabels.append("g").datum(i).attr("class", "label extra")
+          .attr("data-x", proj([C[i].lx, C[i].ly])[0]).attr("data-y", proj([C[i].lx, C[i].ly])[1]);
+        const t = g.append("text").text(C[i].name);
         t.node().__w = t.node().getComputedTextLength();
-      }
-      gLabels.selectAll("g.label").classed("selected", (i) => i === sel);
+      });
+      gLabels.selectAll("g.label").classed("selected", (i) => fset.has(i))
+        .select("text").style("fill", (i) => compareColor(i));
       styleForZoom();
       placeLabels();
       legend();
@@ -377,7 +460,7 @@
     function legend() {
       const el = d3.select("#map-legend");
       const dots = state.density
-        ? `<div class="faded"><i class="dot"></i>1 dot = 1 victim at its recorded location${state.selected !== null ? ` (${esc(C[state.selected].name)})` : ""}</div>`
+        ? `<div class="faded"><i class="dot"></i>1 dot = 1 victim at its recorded location${focusSet().length === 1 ? ` (${esc(C[focusSet()[0]].name)})` : focusSet().length > 1 ? " (compared cantons)" : ""}</div>`
         : "";
       if (state.mapMode === "rate") {
         el.html(`<div class="legend-title">Rate per 100,000 (annual-equivalent)</div>
@@ -390,19 +473,21 @@
       }
     }
 
-    function focusTransform(i) {
-      if (i === null || isGal(i)) return d3.zoomIdentity;
-      const [[x0, y0], [x1, y1]] = path.bounds(featByIdx[i]);
-      const kk = Math.max(1, Math.min(14, 0.6 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
+    /** Zoom that frames the mainland cantons in `list` (identity when there are none). */
+    function focusTransform(list) {
+      const main = list.filter((i) => !isGal(i));
+      if (!main.length || (main.length < list.length)) return d3.zoomIdentity; // a Galápagos canton lives in the inset
+      const bs = main.map((i) => path.bounds(featByIdx[i]));
+      const x0 = d3.min(bs, (b) => b[0][0]), y0 = d3.min(bs, (b) => b[0][1]);
+      const x1 = d3.max(bs, (b) => b[1][0]), y1 = d3.max(bs, (b) => b[1][1]);
+      const fill = main.length > 1 ? 0.75 : 0.6;
+      const kk = Math.max(1, Math.min(14, fill / Math.max((x1 - x0) / W, (y1 - y0) / H)));
       return d3.zoomIdentity.translate(W / 2, H / 2).scale(kk).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
     }
-    function zoomTo(i) {
+    function zoomTo(list) {
       if (!W) return;
-      svg.interrupt("focus").transition("focus").duration(850).ease(d3.easeCubicInOut).call(zoom.transform, focusTransform(i));
-    }
-    function resetZoom() {
-      if (!W) return;
-      svg.interrupt("focus").transition("focus").duration(650).ease(d3.easeCubicInOut).call(zoom.transform, d3.zoomIdentity);
+      svg.interrupt("focus").transition("focus").duration(list.length ? 850 : 650).ease(d3.easeCubicInOut)
+        .call(zoom.transform, focusTransform(list));
     }
 
     d3.selectAll(".map-zoom button").on("click", function () {
@@ -411,7 +496,7 @@
       else svg.transition().duration(250).call(zoom.scaleBy, a === "in" ? 1.6 : 1 / 1.6);
     });
 
-    return { layout, update, zoomTo, resetZoom };
+    return { layout, update, zoomTo };
   })();
 
   // ======================================================================
@@ -479,8 +564,9 @@
     function draw() {
       const sel = state.selected;
       const selSeries = sel !== null ? cantonSeries(sel) : null;
-      // A selected canton is shown on its own: the reference lines would hide it
-      const all = selSeries ? [selSeries] : [natSeries, ...grpSeries];
+      const cmp = state.compareMode ? state.compare.map((d) => ({ ...d, s: cantonSeries(d.i) })) : [];
+      // Selected / compared cantons are shown on their own: the reference lines would hide them
+      const all = cmp.length ? cmp.map((d) => d.s) : selSeries ? [selSeries] : [natSeries, ...grpSeries];
       const ymax = d3.max(all, (s) => d3.max(s, (d) => d.rate));
       y.domain([0, ymax * 1.04]).nice().range([ih, 0]);
 
@@ -500,7 +586,9 @@
         .attr("text-anchor", (d, j) => (j === 0 ? "end" : "start")).text((d) => d.label);
 
       const line = d3.line().x((d) => x(d.m + 0.5)).y((d) => y(d.rate)).curve(d3.curveMonotoneX);
-      const series = (selSeries
+      const series = (cmp.length
+        ? cmp.map((d, j) => ({ key: `c${d.i}`, s: d.s, cls: "series compared", color: d.color, label: C[d.i].name, order: 10 + j }))
+        : selSeries
         ? [{ key: "sel", s: selSeries, cls: "series selected", color: "#111", label: C[sel].name, order: 9 }]
         : [
           ...grpSeries.map((s, j) => ({ key: `g${j}`, s, cls: "series", color: GROUP_LINE[j], label: D.groups[j], order: D.groups.length - 1 - j })),
@@ -514,7 +602,7 @@
         return gg;
       }).each(function (d) {
         const gg = d3.select(this);
-        gg.select(".series-halo").attr("d", line(d.s)).style("display", d.key === "sel" || d.key === "nat" ? null : "none");
+        gg.select(".series-halo").attr("d", line(d.s)).style("display", d.key === "sel" || d.key === "nat" || d.key[0] === "c" ? null : "none");
         gg.select("path:last-child").attr("class", d.cls).attr("d", line(d.s)).style("stroke", d.key === "nat" || d.key === "sel" ? null : d.color);
       }).order();
 
@@ -562,7 +650,10 @@
       const [px] = d3.pointer(ev, g.node());
       const m = Math.max(0, Math.min(NM - 1, Math.floor(x.invert(px))));
       const sel = state.selected;
-      const rows = sel !== null
+      const cmpRows = state.compareMode ? state.compare.map((c) => ({ label: C[c.i].name, color: c.color, d: cantonSeries(c.i)[m] })) : [];
+      const rows = cmpRows.length
+        ? cmpRows.sort((a, b) => b.d.rate - a.d.rate)
+        : sel !== null
         ? [{ label: C[sel].name, color: "#111", d: cantonSeries(sel)[m] }]
         : [
           { label: "National", color: NAT_COLOR, d: natSeries[m], dashed: true },
@@ -586,10 +677,10 @@
   const rank = (() => {
     const svg = d3.select("#rank");
     const g = svg.append("g");
-    const gAxis = g.append("g").attr("class", "axis");
-    const gGrid = g.append("g").attr("class", "gridline");
+    const gGrids = g.append("g");
+    const gAxes = g.append("g");
     const gRows = g.append("g");
-    const note = g.append("text").attr("class", "note");
+    const gCmp = svg.append("g").attr("class", "compare");
     const M = { top: 4, right: 40, bottom: 34, left: 112 };
     let W = 0, H = 0;
 
@@ -601,32 +692,70 @@
 
     function draw() {
       if (!W || !H) return;
+      const showCmp = state.compareMode && state.rankTab === "compare" && state.compare.length > 0;
+      d3.select("#rank-tabs").property("hidden", !state.compareMode)
+        .selectAll("button").attr("aria-checked", function () { return String(this.dataset.tab === (showCmp ? "compare" : "rank")); })
+        .property("disabled", function () { return this.dataset.tab === "compare" && !state.compare.length; });
+      d3.select("#v2-title-text").text(showCmp ? "Comparison: cantons in the period" : "Ranking: highest rates in the period");
+      if (showCmp) d3.select("#v2-sub").html(compareInsight(compareRows(), period.nat));
+      else if (state.compareMode) d3.select("#v2-sub").text(`Click rows (or cantons on the map) to add them to the comparison · up to ${MAX_COMPARE}`);
+      ({ width: W, height: H } = svg.node().getBoundingClientRect()); // header may have changed height
+      g.style("display", showCmp ? "none" : null);
+      gCmp.style("display", showCmp ? null : "none");
+      if (showCmp) drawCompare(); else drawRank();
+    }
+
+    /** Ranking of the period; the selected / compared cantons always appear (with their rank or why they are not ranked).
+     *  Expanded, the panel is wide enough for two columns. */
+    function drawRank() {
       const s = period.stats;
       const sel = state.selected;
+      const fs = focusSet();
       const eligible = d3.range(NC).filter((i) => s[i].v >= SMALL_N).sort((a, b) => s[b].rate - s[a].rate);
-      const ih = H - M.top - M.bottom, iw = W - M.left - M.right;
-      const selRank = sel !== null ? eligible.indexOf(sel) : -1;
-      const needsExtra = sel !== null && selRank < 0 || selRank >= 15;
-      const maxRows = Math.max(5, Math.min(15, Math.floor(ih / 15) - (needsExtra ? 1 : 0)));
-      const top = eligible.slice(0, maxRows);
-      const rows = top.map((i, r) => ({ i, r: r + 1 }));
-      if (sel !== null && selRank >= maxRows) rows.push({ i: sel, r: selRank + 1, extra: true });
-
-      const nRows = rows.length + (sel !== null && selRank < 0 ? 1 : 0);
-      const band = d3.scaleBand().domain(d3.range(nRows)).range([0, Math.min(ih, nRows * 19)]).paddingInner(0.28).paddingOuter(0.1);
-      const xmax = d3.max(rows, (d) => s[d.i].hi) || 1;
+      const rankOf = new Map(eligible.map((i, r) => [i, r]));
+      const wide = state.expanded === "rank";
+      const ncol = wide && W > 620 ? 2 : 1;
+      const colGap = 22;
+      const colW = (W - colGap * (ncol - 1)) / ncol;
+      const ih = H - M.top - M.bottom, iw = colW - M.left - M.right;
+      const perCol = Math.max(5, Math.min(20, Math.floor(ih / 15)));
+      const slots = perCol * ncol;
+      const notRanked = fs.filter((i) => !rankOf.has(i));
+      let nTop = Math.max(0, Math.min(eligible.length, slots - notRanked.length));
+      let extras = [];
+      for (;;) {
+        extras = fs.filter((i) => rankOf.has(i) && rankOf.get(i) >= nTop).sort((a, b) => rankOf.get(a) - rankOf.get(b));
+        if (nTop + extras.length + notRanked.length <= slots || nTop <= 3) break;
+        nTop--;
+      }
+      const items = [
+        ...eligible.slice(0, nTop).map((i, r) => ({ key: i, i, r: r + 1 })),
+        ...extras.map((i) => ({ key: i, i, r: rankOf.get(i) + 1, extra: true })),
+        ...notRanked.map((i) => ({ key: `n${i}`, i, note: true })),
+      ];
+      const per = Math.max(1, Math.ceil(items.length / ncol));
+      items.forEach((d, k) => { d.col = Math.floor(k / per); d.row = k % per; });
+      const band = d3.scaleBand().domain(d3.range(per)).range([0, Math.min(ih, per * 19)]).paddingInner(0.28).paddingOuter(0.1);
+      const xmax = d3.max(items.filter((d) => !d.note), (d) => s[d.i].hi) || 1;
       const x = d3.scaleLinear().domain([0, xmax]).nice().range([0, iw]);
+      const colX = (c) => c * (colW + colGap) + M.left;
+      const ticks = Math.max(3, Math.floor(iw / 70));
 
-      g.attr("transform", `translate(${M.left},${M.top})`);
+      g.attr("transform", `translate(0,${M.top})`);
       const axisY = band.range()[1] + 4;
-      gAxis.attr("transform", `translate(0,${axisY})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor(iw / 70))).tickSize(0).tickPadding(5))
-        .call((a) => a.select(".domain").remove());
-      gAxis.selectAll(".axis-title").data([0]).join("text").attr("class", "axis-title").attr("x", iw / 2).attr("y", 27).attr("text-anchor", "middle")
-        .text("Rate per 100k in period (bar) and 95% CI (whisker)");
-      gGrid.call(d3.axisBottom(x).ticks(Math.max(3, Math.floor(iw / 70))).tickSize(band.range()[1]).tickFormat("")).call((a) => a.select(".domain").remove());
+      gAxes.selectAll("g.axis").data(d3.range(ncol)).join("g").attr("class", "axis")
+        .attr("transform", (c) => `translate(${colX(c)},${axisY})`)
+        .each(function () {
+          d3.select(this).call(d3.axisBottom(x).ticks(ticks).tickSize(0).tickPadding(5)).call((a) => a.select(".domain").remove());
+          d3.select(this).selectAll(".axis-title").data([0]).join("text").attr("class", "axis-title").attr("x", iw / 2).attr("y", 27).attr("text-anchor", "middle")
+            .text("Rate per 100k in period (bar) and 95% CI (whisker)");
+        });
+      gGrids.selectAll("g.gridline").data(d3.range(ncol)).join("g").attr("class", "gridline")
+        .attr("transform", (c) => `translate(${colX(c)},0)`)
+        .each(function () { d3.select(this).call(d3.axisBottom(x).ticks(ticks).tickSize(band.range()[1]).tickFormat("")).call((a) => a.select(".domain").remove()); });
 
       const bh = band.bandwidth();
-      const rowSel = gRows.selectAll("g.row").data(rows, (d) => d.i).join((e) => {
+      const rowSel = gRows.selectAll("g.row").data(items, (d) => d.key).join((e) => {
         const gg = e.append("g").attr("class", "row");
         gg.append("rect").attr("class", "row-bg");
         gg.append("text").attr("class", "name").attr("text-anchor", "end");
@@ -637,37 +766,168 @@
         gg.append("text").attr("class", "value");
         return gg;
       });
-      rowSel.attr("transform", (d, k) => `translate(0,${band(k)})`).classed("selected", (d) => d.i === sel)
+      rowSel.attr("transform", (d) => `translate(${colX(d.col)},${band(d.row)})`).classed("selected", (d) => d.i === sel || compareColor(d.i) !== null)
+        .classed("note-row", (d) => !!d.note)
         .on("pointerenter", (ev, d) => showTip(cantonTipHTML(d.i), ev))
         .on("pointermove", (ev) => moveTip(ev))
         .on("pointerleave", hideTip)
-        .on("click", (ev, d) => { select(d.i); showTip(cantonTipHTML(d.i), ev); });
-      rowSel.select(".row-bg").attr("x", -M.left + 2).attr("y", -band.step() * band.paddingInner() / 2).attr("width", iw + M.left + M.right - 4).attr("height", band.step()).attr("rx", 4);
+        .on("click", (ev, d) => { select(d.i, { shift: ev.shiftKey }); showTip(cantonTipHTML(d.i), ev); });
+      const rowTop = -band.step() * band.paddingInner() / 2;
+      // compared cantons carry their comparison colour as a tab at the left of the row
+      rowSel.selectAll("rect.cmp-tab").data((d) => (compareColor(d.i) ? [d] : [])).join("rect").attr("class", "cmp-tab")
+        .attr("x", -M.left + 2).attr("y", rowTop).attr("width", 4).attr("height", band.step()).attr("rx", 2)
+        .attr("fill", (d) => compareColor(d.i));
+      rowSel.select(".row-bg").attr("x", -M.left + 2).attr("y", rowTop).attr("width", colW - 4).attr("height", band.step()).attr("rx", 4);
       rowSel.select(".name").attr("x", -8).attr("y", bh / 2 + 4)
-        .text((d) => { const nm = C[d.i].name; const t = nm.length > 15 ? nm.slice(0, 14) + "…" : nm; return d.extra ? `#${d.r} ${t}` : t; });
-      rowSel.select(".bar").attr("x", 0).attr("y", 0).attr("height", bh).attr("rx", 2)
+        .text((d) => {
+          const nm = C[d.i].name;
+          const t = nm.length > (wide ? 13 : 15) ? nm.slice(0, wide ? 12 : 14) + "…" : nm;
+          return d.note ? t : d.extra || wide ? `${d.r}. ${t}` : t;
+        });
+      const ranked = (d) => !d.note;
+      rowSel.select(".bar").style("display", (d) => (ranked(d) ? null : "none")).attr("x", 0).attr("y", 0).attr("height", bh).attr("rx", 2)
         .attr("width", (d) => Math.max(1, x(s[d.i].rate)))
         .attr("fill", (d) => GROUP_COLORS[C[d.i].group])
-        .attr("stroke", (d) => (d.i === sel ? "#111" : "none")).attr("stroke-width", 1.6);
+        .attr("stroke", (d) => compareColor(d.i) || (d.i === sel ? "#111" : "none")).attr("stroke-width", 1.8);
       const cy = bh / 2;
-      rowSel.select(".ci").attr("x1", (d) => x(s[d.i].lo)).attr("x2", (d) => x(s[d.i].hi)).attr("y1", cy).attr("y2", cy);
-      rowSel.select(".cap0").attr("x1", (d) => x(s[d.i].lo)).attr("x2", (d) => x(s[d.i].lo)).attr("y1", cy - 3).attr("y2", cy + 3);
-      rowSel.select(".cap1").attr("x1", (d) => x(s[d.i].hi)).attr("x2", (d) => x(s[d.i].hi)).attr("y1", cy - 3).attr("y2", cy + 3);
-      rowSel.select(".value").attr("x", (d) => x(s[d.i].hi) + 4).attr("y", cy + 3.5).text((d) => fmtRate(s[d.i].rate));
+      rowSel.select(".ci").style("display", (d) => (ranked(d) ? null : "none")).attr("x1", (d) => x(s[d.i].lo)).attr("x2", (d) => x(s[d.i].hi)).attr("y1", cy).attr("y2", cy);
+      rowSel.select(".cap0").style("display", (d) => (ranked(d) ? null : "none")).attr("x1", (d) => x(s[d.i].lo)).attr("x2", (d) => x(s[d.i].lo)).attr("y1", cy - 3).attr("y2", cy + 3);
+      rowSel.select(".cap1").style("display", (d) => (ranked(d) ? null : "none")).attr("x1", (d) => x(s[d.i].hi)).attr("x2", (d) => x(s[d.i].hi)).attr("y1", cy - 3).attr("y2", cy + 3);
+      // A focused canton below the threshold is listed but not ranked, saying why
+      rowSel.select(".value").attr("x", (d) => (ranked(d) ? x(s[d.i].hi) + 4 : 0)).attr("y", cy + 3.5)
+        .text((d) => (ranked(d) ? fmtRate(s[d.i].rate)
+          : `${victimsTxt(s[d.i].v)} (< ${SMALL_N}) · not ranked · rate ${fmtRate(s[d.i].rate)}`));
 
-      // Separator before an out-of-top selected canton
-      gRows.selectAll("line.sep").data(rows.some((d) => d.extra) ? [0] : []).join("line").attr("class", "sep")
-        .attr("x1", -M.left + 6).attr("x2", iw + M.right - 6)
-        .attr("y1", band(rows.length - 1) - band.step() * band.paddingInner() / 2).attr("y2", band(rows.length - 1) - band.step() * band.paddingInner() / 2);
+      // Separator before the focused cantons that are out of the top
+      const firstOut = items.find((d) => d.extra || d.note);
+      gRows.selectAll("line.sep").data(firstOut && firstOut.row > 0 ? [firstOut] : []).join("line").attr("class", "sep")
+        .attr("x1", (d) => colX(d.col) - M.left + 6).attr("x2", (d) => colX(d.col) + iw + M.right - 6)
+        .attr("y1", (d) => band(d.row) + rowTop).attr("y2", (d) => band(d.row) + rowTop);
 
-      // Selected canton below the threshold: not ranked, but say why
-      if (sel !== null && selRank < 0) {
-        const st = s[sel];
-        note.attr("x", -M.left + 8).attr("y", band(rows.length) + bh / 2 + 4)
-          .text(`${C[sel].name}: ${victimsTxt(st.v)} (< ${SMALL_N}) — not ranked; rate ${fmtRate(st.rate)} (CI ${fmtRate(st.lo)}–${fmtRate(st.hi)})`);
-      } else note.text("");
+      d3.select("#v2-sub").text(state.compareMode
+        ? `Click rows (or cantons on the map) to add them to the comparison · up to ${MAX_COMPARE}${state.compare.length ? " · compared cantons are outlined in their colour" : ""}`
+        : `Top ${nTop} of ${eligible.length} cantons with ≥ ${SMALL_N} victims · bar = rate, whisker = 95% CI · colour = trajectory group`);
+    }
 
-      d3.select("#v2-sub").text(`Top ${top.length} of ${eligible.length} cantons with ≥ ${SMALL_N} victims · bar = rate, whisker = 95% CI · colour = trajectory group`);
+    function compareRows() {
+      const { m0, m1 } = state;
+      const L = m1 - m0 + 1;
+      return state.compare.map((d) => {
+        const st = period.stats[d.i];
+        const prev = m0 - L >= 0 ? cantonStat(d.i, m0 - L, m0 - 1) : null;
+        return { ...d, st, prev, change: prev && prev.rate > 0 ? st.rate / prev.rate - 1 : null };
+      }).sort((a, b) => b.st.rate - a.st.rate);
+    }
+
+    /** Forest plot of the compared cantons: rate and 95% CI on a shared axis, national rate as reference. */
+    function drawCompare() {
+      const s = period.stats, nat = period.nat;
+      const { m0, m1 } = state;
+      const L = m1 - m0 + 1;
+      const hasPrev = m0 - L >= 0;
+      const rows = compareRows();
+      const natPrev = hasPrev ? nationalStat(m0 - L, m0 - 1) : null;
+      const all = [...rows, { i: null, color: NAT_COLOR, st: nat, change: natPrev && natPrev.rate > 0 ? nat.rate / natPrev.rate - 1 : null }];
+
+      const CM = { top: 20, right: 96, bottom: 18, left: 120 };
+      const iw = Math.max(60, W - CM.left - CM.right);
+      const rowH = Math.max(17, Math.min(44, (H - CM.top - CM.bottom) / all.length));
+      const x = d3.scaleLinear().domain([0, d3.max(all, (d) => d.st.hi) * 1.04 || 1]).nice().range([0, iw]);
+      gCmp.attr("transform", `translate(${CM.left},${CM.top})`);
+      const bodyH = rowH * all.length;
+
+      // axis below the rows + light grid
+      const ticks = Math.max(2, Math.floor(iw / 60));
+      gCmp.selectAll("g.axis").data([0]).join("g").attr("class", "axis").attr("transform", `translate(0,${bodyH})`)
+        .call(d3.axisBottom(x).ticks(ticks).tickSize(0).tickPadding(4)).call((a) => a.select(".domain").remove());
+      gCmp.selectAll("g.gridline").data([0]).join("g").attr("class", "gridline")
+        .call(d3.axisBottom(x).ticks(ticks).tickSize(bodyH).tickFormat("")).call((a) => a.select(".domain").remove()).lower();
+      gCmp.selectAll("text.col-head").data([
+        { x: -CM.left + 8, a: "start", t: "Canton" },
+        { x: 0, a: "start", t: "95% CI" },
+        { x: iw + CM.right - 8, a: "end", t: hasPrev ? "Rate · ×nat · Δ" : "Rate · ×nat" },
+      ]).join("text").attr("class", "col-head").attr("x", (d) => d.x).attr("y", -7).attr("text-anchor", (d) => d.a).text((d) => d.t);
+
+      // national reference line through every row
+      gCmp.selectAll("line.nat-ref").data([nat.rate]).join("line").attr("class", "nat-ref")
+        .attr("x1", (v) => x(v)).attr("x2", (v) => x(v)).attr("y1", 0).attr("y2", bodyH);
+
+      const row = gCmp.selectAll("g.crow").data(all, (d) => (d.i === null ? "nat" : d.i)).join((e) => {
+        const r = e.append("g").attr("class", "crow");
+        r.append("rect").attr("class", "row-bg");
+        r.append("circle").attr("class", "swatch");
+        r.append("text").attr("class", "name");
+        r.append("text").attr("class", "sub");
+        r.append("line").attr("class", "ci");
+        r.append("line").attr("class", "ci cap0");
+        r.append("line").attr("class", "ci cap1");
+        r.append("circle").attr("class", "dot");
+        r.append("text").attr("class", "rate");
+        r.append("text").attr("class", "meta");
+        r.append("text").attr("class", "remove").text("×");
+        return r;
+      }).attr("transform", (d, k) => `translate(0,${k * rowH})`).classed("national", (d) => d.i === null);
+
+      const cy = rowH / 2;
+      const two = rowH >= 32; // room for a second text line
+      row.select(".row-bg").attr("x", -CM.left + 2).attr("width", W - 4).attr("height", rowH - 2).attr("y", 1).attr("rx", 5);
+      row.select(".swatch").attr("cx", -CM.left + 12).attr("cy", two ? cy - 6 : cy).attr("r", 4.5).attr("fill", (d) => d.color);
+      row.select(".name").attr("x", -CM.left + 22).attr("y", two ? cy - 2 : cy + 4)
+        .text((d) => { const n = d.i === null ? "National" : C[d.i].name; return n.length > 15 ? n.slice(0, 14) + "…" : n; });
+      row.select(".sub").attr("x", -CM.left + 22).attr("y", cy + 11).style("display", two ? null : "none")
+        .text((d) => (d.i === null ? `${victimsTxt(d.st.v)} · dashed line` : `${C[d.i].provName} · ${victimsTxt(d.st.v)}`));
+      row.select(".ci").attr("x1", (d) => x(d.st.lo)).attr("x2", (d) => x(d.st.hi)).attr("y1", cy).attr("y2", cy).style("stroke", (d) => d.color);
+      row.select(".cap0").attr("x1", (d) => x(d.st.lo)).attr("x2", (d) => x(d.st.lo)).attr("y1", cy - 4).attr("y2", cy + 4).style("stroke", (d) => d.color);
+      row.select(".cap1").attr("x1", (d) => x(d.st.hi)).attr("x2", (d) => x(d.st.hi)).attr("y1", cy - 4).attr("y2", cy + 4).style("stroke", (d) => d.color);
+      // hollow dot = fewer than SMALL_N victims (unreliable rate)
+      row.select(".dot").attr("cx", (d) => x(d.st.rate)).attr("cy", cy).attr("r", (d) => (d.i === null ? 4 : 5.5))
+        .attr("fill", (d) => (d.st.v < SMALL_N ? "#fff" : d.color)).attr("stroke", (d) => (d.st.v < SMALL_N ? d.color : "#fff"))
+        .attr("stroke-width", (d) => (d.st.v < SMALL_N ? 2 : 1.5));
+      const right = iw + CM.right - 8;
+      const pct = (c) => (c === null ? "" : `${c >= 0 ? "▲" : "▼"} ${d3.format(".0%")(Math.abs(c))}`);
+      row.select(".rate").attr("x", right - 14).attr("y", two ? cy - 2 : cy + 4).attr("text-anchor", "end").text((d) => fmtRate(d.st.rate));
+      row.select(".meta").attr("x", right - 14).attr("y", cy + 11).attr("text-anchor", "end").style("display", two ? null : "none")
+        .text((d) => [d.i === null ? "1.0×" : nat.rate > 0 ? `${d3.format(".1f")(d.st.rate / nat.rate)}×` : "–", pct(d.change)].filter(Boolean).join(" · "));
+      row.select(".remove").attr("x", right + 2).attr("y", cy + 4).attr("text-anchor", "end").style("display", (d) => (d.i === null ? "none" : null))
+        .on("click", (ev, d) => { ev.stopPropagation(); hideTip(); toggleCompare(d.i); });
+
+      row.on("pointerenter pointermove", (ev, d) => showTip(compareTipHTML(d, hasPrev ? [m0 - L, m0 - 1] : null), ev)).on("pointerleave", hideTip);
+
+    }
+
+    function compareTipHTML(d, prevWin) {
+      const nat = period.nat;
+      const name = d.i === null ? "National" : C[d.i].name;
+      const st = d.st;
+      return `<h4><span class="sw" style="background:${d.color}"></span>${esc(name)}</h4>
+        <div class="tt-sub">${d.i === null ? "Ecuador" : esc(C[d.i].provName)} · ${mLabel(state.m0)} – ${mLabel(state.m1)}</div>
+        <table>
+          <tr><td>Victims</td><td>${fmt0(st.v)}</td></tr>
+          <tr><td>Rate per 100k</td><td>${fmtRate(st.rate)}</td></tr>
+          <tr><td>95% CI</td><td>${fmtRate(st.lo)} – ${fmtRate(st.hi)}</td></tr>
+          ${d.i === null ? "" : `<tr><td>vs national</td><td>${nat.rate > 0 ? d3.format(".1f")(st.rate / nat.rate) + "×" : "–"}</td></tr>`}
+          ${d.i === null ? "" : `<tr><td>Avg. population</td><td>${fmt0(avgPop(st, state.m0, state.m1))}</td></tr>`}
+          ${prevWin ? `<tr><td>Change vs ${mLabel(prevWin[0])} – ${mLabel(prevWin[1])}</td><td>${d.change === null ? "–" : d3.format("+.0%")(d.change)}</td></tr>` : ""}
+          ${d.i === null ? "" : `<tr><td>Trajectory group</td><td><span class="sw" style="background:${GROUP_COLORS[C[d.i].group]}"></span>${D.groups[C[d.i].group]}</td></tr>`}
+        </table>
+        ${d.i !== null && st.v < SMALL_N ? `<div class="warn">⚠ Fewer than ${SMALL_N} victims: rate is unreliable (wide interval).</div>` : ""}
+        ${d.i !== null ? `<div class="hint">× removes it from the comparison</div>` : ""}`;
+    }
+
+    /** One plain-language sentence on whether the gap between compared cantons is statistically clear. */
+    function compareInsight(rows, nat) {
+      const nm = (d) => `<b style="color:${d.color}">${esc(C[d.i].name)}</b>`;
+      if (rows.length === 1) {
+        const d = rows[0], st = d.st;
+        const where = st.lo > nat.rate ? "entirely above" : st.hi < nat.rate ? "entirely below" : "overlapping";
+        return `${nm(d)} ${d3.format(".1f")(nat.rate > 0 ? st.rate / nat.rate : 0)}× national · 95% interval ${where} the national rate`;
+      }
+      const a = rows[0], b = rows[rows.length - 1];
+      if (b.st.rate === 0) return `${nm(a)} has the highest rate; ${nm(b)} recorded no victims in the period.`;
+      const clear = a.st.lo > b.st.hi;
+      return `${nm(a)} ${d3.format(".1f")(a.st.rate / b.st.rate)}× ${nm(b)} · ${clear
+        ? "95% intervals don't overlap: the gap is statistically clear"
+        : "95% intervals overlap: the gap could be chance"}`;
     }
     return { layout, draw };
   })();
@@ -686,14 +946,19 @@
       const nat = dims.map((d) => new Float64Array(d.cats.length));
       const sel = dims.map((d) => new Float64Array(d.cats.length));
       const { m0, m1, selected } = state;
+      // one profile per compared canton (slot k in the comparison order)
+      const slot = new Map(state.compareMode ? state.compare.map((d, k) => [d.i, k]) : []);
+      const cmp = state.compare.map(() => dims.map((d) => new Float64Array(d.cats.length)));
       for (let r = 0; r < rows.length; r += 5) {
         const m = rows[r + 1];
         if (m < m0 || m > m1) continue;
         const di = rows[r + 2], ci = rows[r + 3], n = rows[r + 4];
         nat[di][ci] += n;
         if (rows[r] === selected) sel[di][ci] += n;
+        const k = slot.get(rows[r]);
+        if (k !== undefined) cmp[k][di][ci] += n;
       }
-      return { nat, sel };
+      return { nat, sel, cmp };
     }
 
     function layout() {
@@ -702,11 +967,99 @@
       draw();
     }
 
+    // ---- analysis (expanded V4) ----------------------------------------------------
+    const VAGUE = new Set(["Unknown", "Undetermined", "Other"]); // never reported as "the" main or distinctive category
+    /** Two-proportion z statistic: share a/n against share b/m. */
+    function zTwo(a, n, b, m) {
+      if (!n || !m) return 0;
+      const p = (a + b) / (n + m);
+      const se = Math.sqrt(p * (1 - p) * (1 / n + 1 / m));
+      return se > 0 ? (a / n - b / m) / se : 0;
+    }
+    const pp = (v) => `${v >= 0 ? "+" : "−"}${d3.format(".0f")(Math.abs(v) * 100)} pp`;
+
+    /** Counts per dimension and category for the national total in an arbitrary window. */
+    function natCounts(m0, m1) {
+      const out = dims.map((d) => new Float64Array(d.cats.length));
+      for (let r = 0; r < rows.length; r += 5) {
+        const m = rows[r + 1];
+        if (m >= m0 && m <= m1) out[rows[r + 2]][rows[r + 3]] += rows[r + 4];
+      }
+      return out;
+    }
+
+    function analysisHTML(nat, subjects) {
+      const per = `${mLabel(state.m0)} – ${mLabel(state.m1)}`;
+      const sig = (z) => (Math.abs(z) >= 1.96 ? `<span class="sig" title="95% two-proportion test">significant</span>` : `<span class="nsig">within chance</span>`);
+      const blocks = dims.map((dim, k) => {
+        const cats = dim.cats.map((c, j) => j).filter((j) => !VAGUE.has(dim.cats[j]));
+        const N = d3.sum(nat[k]);
+        if (!subjects.length) {
+          // No canton in focus: national profile and its change against the previous period of the same length
+          const L = state.m1 - state.m0 + 1;
+          const prev = state.m0 - L >= 0 ? natCounts(state.m0 - L, state.m0 - 1)[k] : null;
+          const top = d3.greatest(cats, (j) => nat[k][j]);
+          let line2 = "";
+          if (prev) {
+            const P = d3.sum(prev);
+            const j = d3.greatest(cats, (j) => Math.abs(nat[k][j] / N - prev[j] / P));
+            const z = zTwo(nat[k][j], N, prev[j], P);
+            line2 = `<div class="an-line">Largest shift vs ${mLabel(state.m0 - L)} – ${mLabel(state.m0 - 1)}: <b>${esc(dim.cats[j])}</b> ${fmtPct(prev[j] / P)} → ${fmtPct(nat[k][j] / N)} (${pp(nat[k][j] / N - prev[j] / P)}) ${sig(z)}</div>`;
+          }
+          return `<section><h5>${esc(dim.title)}</h5>
+            <div class="an-line">Most common: <b>${esc(dim.cats[top])}</b> ${fmtPct(nat[k][top] / N)} of ${fmt0(N)} victims</div>${line2}</section>`;
+        }
+        const rowsHTML = subjects.map((sb) => {
+          const cnt = sb.counts[k], n = d3.sum(cnt);
+          const head = `<td><span class="sw" style="background:${sb.color}"></span>${esc(C[sb.i].name)}<small>${fmt0(n)}</small></td>`;
+          if (!n) return `<tr>${head}<td colspan="2" class="muted">no victims in the period</td></tr>`;
+          const top = d3.greatest(cats, (j) => cnt[j]);
+          // most distinctive: largest gap against the rest of the country, by test statistic
+          const zs = cats.map((j) => ({ j, z: zTwo(cnt[j], n, nat[k][j] - cnt[j], N - n), d: cnt[j] / n - (nat[k][j] - cnt[j]) / (N - n) }));
+          const dist = d3.greatest(zs, (e) => Math.abs(e.z));
+          const few = n < SMALL_N ? ` <span class="nsig" title="Fewer than ${SMALL_N} victims">few victims</span>` : "";
+          return `<tr>${head}
+            <td><b>${esc(dim.cats[top])}</b> ${fmtPct(cnt[top] / n)}<small>national ${fmtPct(nat[k][top] / N)}</small></td>
+            <td>${dist ? `<b>${esc(dim.cats[dist.j])}</b> ${pp(dist.d)} ${sig(dist.z)}` : "–"}${few}</td></tr>`;
+        }).join("");
+        // the category on which the compared cantons differ the most (only cantons with enough victims)
+        let contrast = "";
+        const solid = subjects.filter((sb) => d3.sum(sb.counts[k]) >= SMALL_N);
+        if (solid.length >= 2) {
+          const spread = cats.map((j) => {
+            const sh = solid.map((sb) => ({ sb, v: sb.counts[k][j] / d3.sum(sb.counts[k]) }));
+            const hi = d3.greatest(sh, (e) => e.v), lo = d3.least(sh, (e) => e.v);
+            return { j, hi, lo, gap: hi.v - lo.v };
+          });
+          const c = d3.greatest(spread, (e) => e.gap);
+          const z = zTwo(c.hi.v * d3.sum(c.hi.sb.counts[k]), d3.sum(c.hi.sb.counts[k]), c.lo.v * d3.sum(c.lo.sb.counts[k]), d3.sum(c.lo.sb.counts[k]));
+          contrast = `<div class="an-line">Biggest contrast: <b>${esc(dim.cats[c.j])}</b> — ${esc(C[c.hi.sb.i].name)} ${fmtPct(c.hi.v)} vs ${esc(C[c.lo.sb.i].name)} ${fmtPct(c.lo.v)} ${sig(z)}</div>`;
+        }
+        return `<section><h5>${esc(dim.title)}</h5>
+          <table><thead><tr><th>Canton</th><th>Main category</th><th>Most distinctive vs rest of country</th></tr></thead><tbody>${rowsHTML}</tbody></table>${contrast}</section>`;
+      }).join("");
+      const who = subjects.length ? (subjects.length > 1 ? "compared cantons" : esc(C[subjects[0].i].name)) : "Ecuador";
+      return `<div class="an-head"><b>Key findings · ${who}</b><span>${per}</span></div>${blocks}
+        <p class="an-note">“Unknown”, “Undetermined” and “Other” count in the shares but are never named as main or distinctive. Distinctive = largest gap against the rest of the country by a two-proportion test; <i>significant</i> = beyond what chance would produce at 95%.</p>`;
+    }
+
     function draw() {
       if (!W || !H) return;
-      const { nat, sel } = compute();
+      const { nat, sel, cmp } = compute();
+      const expanded = state.expanded === "profile";
+      if (expanded) {
+        const subjects = state.compareMode
+          ? state.compare.map((d, k) => ({ i: d.i, color: d.color, counts: cmp[k] }))
+          : state.selected !== null ? [{ i: state.selected, color: "#111", counts: sel }] : [];
+        d3.select("#profile-analysis").html(analysisHTML(nat, subjects));
+      }
       const hasSel = state.selected !== null;
-      d3.select("#v4-sel-name").text(hasSel ? C[state.selected].name : "Selected canton");
+      const cmpList = state.compareMode ? state.compare : [];
+      const hasCmp = cmpList.length > 0;
+      d3.select("#v4-sub").html(hasCmp
+        ? `<span class="key key-nat"></span>National · ${cmpList.map((d) => `<span class="key-dot" style="background:${d.color}"></span>${esc(C[d.i].name)}`).join(" ")} · share of victims`
+        : `<span class="key key-nat"></span>National <span class="key key-sel"></span>${hasSel ? esc(C[state.selected].name) : "Selected canton"} · share of victims`);
+      ({ width: W, height: H } = svg.node().getBoundingClientRect()); // the legend line may wrap
       const cols = 2, padX = 14, padTop = 2, gapY = 8;
       const cw = (W - padX * (cols + 1)) / cols;
       // rows of the 2x2 grid share height in proportion to their number of categories
@@ -754,6 +1107,7 @@
           r.append("text").attr("class", "cat").attr("text-anchor", "end");
           r.append("rect").attr("class", "bar-nat");
           r.append("rect").attr("class", "bar-sel");
+          r.append("g").attr("class", "cmp-dots");
           return r;
         }).attr("transform", (d) => `translate(0,${d.j * step})`);
         const hb = Math.max(4, step * 0.72);
@@ -761,11 +1115,20 @@
         row.select(".cat").attr("x", -6).attr("y", step / 2 + 3.5).text((d) => d.c);
         row.select(".bar-nat").attr("y", (step - hb) / 2).attr("height", hb).attr("rx", 1.5).attr("width", (d) => x(d.ns));
         row.select(".bar-sel").attr("y", step / 2 - Math.max(1.5, hb * 0.2)).attr("height", Math.max(3, hb * 0.4)).attr("rx", 1)
-          .attr("width", (d) => (hasSel ? x(d.ss) : 0));
+          .attr("width", (d) => (hasSel && !hasCmp ? x(d.ss) : 0));
+        // Comparison: one dot per compared canton on the national bar (dodged a little when they coincide)
+        const cTot = cmp.map((c) => d3.sum(c[p.k]));
+        const share = (k, j) => (cTot[k] ? cmp[k][p.k][j] / cTot[k] : null);
+        const dodge = Math.min(2.2, (step - 6) / Math.max(1, cmpList.length));
+        row.select(".cmp-dots").selectAll("circle").data((d) => cmpList.map((c, k) => ({ c, k, v: share(k, d.j) })).filter((e) => e.v !== null), (e) => e.c.i)
+          .join("circle").attr("r", Math.max(2.6, Math.min(4, step * 0.24)))
+          .attr("cx", (e) => x(e.v)).attr("cy", (e) => step / 2 + (e.k - (cmpList.length - 1) / 2) * dodge)
+          .attr("fill", (e) => e.c.color);
         row.on("pointerenter pointermove", (ev, d) => {
           showTip(`<h4>${esc(dim.title)}: ${esc(d.c)}</h4><div class="tt-sub">${mLabel(state.m0)} – ${mLabel(state.m1)}</div>
             <table><tr><td><span class="sw" style="background:var(--nat-bar)"></span>National</td><td>${fmtPct(d.ns)} (${fmt0(d.n)})</td></tr>
-            ${hasSel ? `<tr><td><span class="sw" style="background:#111"></span>${esc(C[state.selected].name)}</td><td>${sTot ? `${fmtPct(d.ss)} (${fmt0(d.s)})` : "no victims"}</td></tr>` : ""}</table>`, ev);
+            ${hasCmp ? cmpList.map((c, k) => `<tr><td><span class="sw" style="background:${c.color}"></span>${esc(C[c.i].name)}</td><td>${cTot[k] ? `${fmtPct(cmp[k][p.k][d.j] / cTot[k])} (${fmt0(cmp[k][p.k][d.j])})` : "no victims"}</td></tr>`).join("")
+              : hasSel ? `<tr><td><span class="sw" style="background:#111"></span>${esc(C[state.selected].name)}</td><td>${sTot ? `${fmtPct(d.ss)} (${fmt0(d.s)})` : "no victims"}</td></tr>` : ""}</table>`, ev);
         }).on("pointerleave", hideTip);
       });
     }
@@ -783,7 +1146,19 @@
     const nat = period.nat;
     d3.select("#kpi-nat").text(fmtRate(nat.rate));
     d3.select("#kpi-nat-note").text(victimsTxt(nat.v));
-    const box = d3.select("#kpi-sel").classed("active", state.selected !== null);
+    const box = d3.select("#kpi-sel").classed("active", state.selected !== null || state.compare.length > 0);
+    d3.select("#kpi-sel-label").text(state.compareMode ? "Comparing" : "Selected canton");
+    d3.select("#compare-toggle").attr("aria-pressed", String(state.compareMode));
+    if (state.compareMode) {
+      const n = state.compare.length;
+      d3.select("#kpi-sel-value").html(n
+        ? state.compare.map((d) => `<span class="kpi-dot" style="background:${d.color}"></span>`).join("") + ` ${n} canton${n > 1 ? "s" : ""}<small> of ${MAX_COMPARE}</small>`
+        : "No cantons yet");
+      d3.select("#kpi-sel-note").text(compareMsg || (n ? state.compare.map((d) => C[d.i].name).join(", ") : "Click cantons on the map, ranking or search"));
+      box.attr("title", "Click a compared canton again to remove it · Esc clears");
+      d3.select("#clear-selection").property("disabled", n === 0);
+      return;
+    }
     if (state.selected === null) {
       d3.select("#kpi-sel-value").text("None");
       d3.select("#kpi-sel-note").text("Click a canton on the map or in the ranking");
@@ -822,12 +1197,37 @@
     if (!q) return;
     let hit = opts.find((o) => norm(o.label) === q) || opts.find((o) => norm(C[o.i].name) === q);
     if (!hit && commit) hit = opts.find((o) => norm(o.label).startsWith(q)) || opts.find((o) => norm(o.label).includes(q));
-    if (hit) { select(hit.i, { force: true, zoom: true }); searchEl.value = ""; searchEl.blur(); }
+    if (hit) { select(hit.i, { force: true }); searchEl.value = ""; searchEl.blur(); }
   }
   searchEl.addEventListener("input", () => trySearch(false));
   searchEl.addEventListener("keydown", (e) => { if (e.key === "Enter") trySearch(true); });
   document.getElementById("clear-selection").addEventListener("click", clearSelection);
+  document.getElementById("compare-toggle").addEventListener("click", () => setCompareMode(!state.compareMode));
+  d3.selectAll("#rank-tabs button").on("click", function () {
+    if (this.disabled) return;
+    state.rankTab = this.dataset.tab;
+    rank.draw();
+  });
   window.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.activeElement !== searchEl) clearSelection(); });
+
+  // Expand V2 or V4 over the whole bottom row
+  function setExpanded(which) {
+    state.expanded = state.expanded === which ? null : which;
+    const grid = document.querySelector(".grid");
+    grid.classList.toggle("expand-rank", state.expanded === "rank");
+    grid.classList.toggle("expand-profile", state.expanded === "profile");
+    d3.selectAll(".btn-expand")
+      .attr("aria-pressed", function () { return String(this.dataset.expand === state.expanded); })
+      .attr("title", function () { return this.dataset.expand === state.expanded ? "Collapse" : "Expand"; })
+      .attr("aria-label", function () { return this.dataset.expand === state.expanded ? "Collapse" : "Expand"; })
+      .text(function () { return this.dataset.expand === state.expanded ? "⤡" : "⤢"; });
+    if (state.expanded === "rank") state.rankTab = "rank"; // expanded V2 = ranking with the compared cantons in it
+    d3.select("#profile-analysis").property("hidden", state.expanded !== "profile");
+    hideTip();
+    rank.layout();
+    profile.layout();
+  }
+  d3.selectAll(".btn-expand").on("click", function () { setExpanded(this.dataset.expand); });
 
   // Map mode & density
   d3.selectAll(".seg [data-mode]").on("click", function () {
