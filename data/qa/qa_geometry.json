@@ -1,0 +1,45 @@
+{
+  "polygons_in_source": 224,
+  "duplicated_names_resolved": {
+    "BOLIVAR": {
+      "0402": 10,
+      "1302": 78
+    },
+    "OLMEDO": {
+      "1116": 3,
+      "1318": 32
+    }
+  },
+  "undelimited_zones_merged": {
+    "EL PIEDRERO": {
+      "canton": "0304",
+      "agreement_before": 0.606,
+      "agreement_after": 1.0,
+      "victims_inside_zone": 198,
+      "majority_code_inside_zone": "0304"
+    },
+    "LAS GOLONDRINAS": {
+      "canton": "1003",
+      "agreement_before": 0.725,
+      "agreement_after": 1.0,
+      "victims_inside_zone": 11,
+      "majority_code_inside_zone": "1003"
+    },
+    "MANGA DEL CURA": {
+      "canton": "1304",
+      "agreement_before": 0.772,
+      "agreement_after": 1.0,
+      "victims_inside_zone": 63,
+      "majority_code_inside_zone": "1304"
+    }
+  },
+  "victims_with_valid_coordinates": 44540,
+  "share_inside_assigned_canton": 0.9913,
+  "checks": {
+    "every_canton_has_a_polygon": true,
+    "no_polygon_used_twice": true,
+    "all_geometries_valid": true,
+    "spatial_agreement_above_98pct": true,
+    "zones_merged_into_canton_of_their_events": true
+  }
+}

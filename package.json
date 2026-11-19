@@ -1,0 +1,14 @@
+{
+  "name": "ecuador-homicides-viz",
+  "private": true,
+  "description": "Build tooling: topology-aware simplification (mapshaper) and vendored browser libraries (d3, topojson-client).",
+  "scripts": {
+    "vendor": "node -e \"const fs=require('fs');fs.mkdirSync('app/vendor',{recursive:true});fs.copyFileSync('node_modules/d3/dist/d3.min.js','app/vendor/d3.min.js');fs.copyFileSync('node_modules/topojson-client/dist/topojson-client.min.js','app/vendor/topojson-client.min.js')\""
+  },
+  "devDependencies": {
+    "d3": "7.9.0",
+    "mapshaper": "0.6.102",
+    "puppeteer-core": "22.15.0",
+    "topojson-client": "3.1.0"
+  }
+}

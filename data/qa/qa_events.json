@@ -1,0 +1,37 @@
+{
+  "raw_rows_per_file": [
+    39822,
+    6285
+  ],
+  "victims": 46107,
+  "victims_by_year": {
+    "2014": 1310,
+    "2015": 1050,
+    "2016": 959,
+    "2017": 970,
+    "2018": 996,
+    "2019": 1189,
+    "2020": 1371,
+    "2021": 2495,
+    "2022": 4886,
+    "2023": 8247,
+    "2024": 7065,
+    "2025": 9284,
+    "2026": 6285
+  },
+  "first_month": "2014-01",
+  "last_month": "2026-09",
+  "cantons_with_victims": 216,
+  "victims_without_age": 1061,
+  "exact_duplicate_rows_kept": 237,
+  "valid_coordinates": 44540,
+  "density_victims_published": 41736,
+  "density_victims_suppressed": 2804,
+  "checks": {
+    "no_unknown_canton_codes": true,
+    "canton_month_conserves_victims": true,
+    "profile_conserves_victims_x4": true,
+    "official_2023_total_8247": true,
+    "label_anchors_from_at_least_20_events": true
+  }
+}

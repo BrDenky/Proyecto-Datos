@@ -1,0 +1,94 @@
+{
+  "periods": [
+    "2014-2015",
+    "2016-2017",
+    "2018-2019",
+    "2020-2021",
+    "2022-2023",
+    "2024-2025"
+  ],
+  "method": "log(EB rate + 10), province prior, global variance; Ward + k-means refinement",
+  "k": 3,
+  "silhouette_by_k": {
+    "2": 0.569,
+    "3": 0.424,
+    "4": 0.303,
+    "5": 0.305,
+    "6": 0.287
+  },
+  "stability_by_k": {
+    "2": {
+      "median_ari": 0.95,
+      "p10_ari": 0.89
+    },
+    "3": {
+      "median_ari": 0.83,
+      "p10_ari": 0.47
+    },
+    "4": {
+      "median_ari": 0.7,
+      "p10_ari": 0.53
+    },
+    "5": {
+      "median_ari": 0.6,
+      "p10_ari": 0.49
+    },
+    "6": {
+      "median_ari": 0.59,
+      "p10_ari": 0.5
+    }
+  },
+  "adjusted_rand_vs_unsmoothed": 0.491,
+  "cantons_flagged_small_n_2014_2025": 101,
+  "summary_2023_2025": [
+    {
+      "group": "Severe escalation",
+      "cantons": 52,
+      "median_2014_15": 10.6,
+      "median_2024_25": 85.9,
+      "rate_2023_25": 91.3,
+      "population_share": 0.396,
+      "victims_share": 0.793
+    },
+    {
+      "group": "Moderate escalation",
+      "cantons": 55,
+      "median_2014_15": 6.9,
+      "median_2024_25": 34.0,
+      "rate_2023_25": 34.6,
+      "population_share": 0.175,
+      "victims_share": 0.133
+    },
+    {
+      "group": "Low and stable",
+      "cantons": 114,
+      "median_2014_15": 3.4,
+      "median_2024_25": 6.0,
+      "rate_2023_25": 7.9,
+      "population_share": 0.429,
+      "victims_share": 0.074
+    }
+  ],
+  "national_rate_by_year": {
+    "2014": 8.19,
+    "2015": 6.45,
+    "2016": 5.8,
+    "2017": 5.78,
+    "2018": 5.83,
+    "2019": 6.86,
+    "2020": 7.83,
+    "2021": 14.16,
+    "2022": 27.58,
+    "2023": 46.24,
+    "2024": 39.32,
+    "2025": 51.28,
+    "2026": 45.98
+  },
+  "checks": {
+    "k_groups": true,
+    "chosen_k_stable": true,
+    "names_ordered_by_2024_25_level": true,
+    "low_and_stable_below_10": true,
+    "escalation_groups_rise": true
+  }
+}

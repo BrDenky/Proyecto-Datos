@@ -1,0 +1,10 @@
+{
+  "geo_kb": 168,
+  "data_kb": 996,
+  "profile_rows": 50871,
+  "checks": {
+    "all_221_cantons_in_topology": true,
+    "victims_conserved": true,
+    "profile_conserved": true
+  }
+}

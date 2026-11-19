@@ -1,0 +1,13 @@
+{
+  "n_cantons": 221,
+  "years": [
+    2010,
+    2035
+  ],
+  "national_2025": 18103660,
+  "checks": {
+    "221_cantons": true,
+    "unique_codes": true,
+    "cantons_sum_to_national_every_year": true
+  }
+}

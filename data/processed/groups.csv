@@ -1,0 +1,222 @@
+code,group,eb_2014_15,eb_2016_17,eb_2018_19,eb_2020_21,eb_2022_23,eb_2024_25,victims_2014_2025,small_n
+0101,Low and stable,3.7,4.55,2.74,5.82,5.78,3.22,307,False
+0102,Low and stable,4.06,3.98,4.86,4.64,0.6,4.18,5,True
+0103,Low and stable,1.86,3.69,5.37,1.94,3.44,2.32,15,True
+0104,Low and stable,1.97,6.05,4.59,4.16,3.59,3.51,8,True
+0105,Low and stable,1.45,3.9,2.92,2.84,2.04,1.95,5,True
+0106,Moderate escalation,2.42,4.96,5.14,2.83,14.39,29.39,12,True
+0107,Low and stable,3.27,4.62,4.7,4.06,1.69,1.03,1,True
+0108,Low and stable,4.28,4.12,4.04,6.38,2.59,14.19,15,True
+0109,Low and stable,1.43,6.46,2.95,1.57,3.97,3.95,10,True
+0110,Low and stable,3.35,4.66,3.45,4.15,1.79,1.09,0,True
+0111,Low and stable,2.19,3.98,3.82,2.51,0.6,0.34,1,True
+0112,Low and stable,3.47,4.71,4.83,8.07,2.12,1.33,2,True
+0113,Low and stable,5.57,4.51,3.31,6.99,1.42,0.86,2,True
+0114,Low and stable,3.37,5.58,3.45,4.14,1.75,1.05,1,True
+0115,Severe escalation,30.52,12.65,11.98,19.5,102.16,140.04,177,False
+0201,Low and stable,3.4,3.13,3.55,4.41,6.95,5.6,53,False
+0202,Moderate escalation,1.46,3.34,4.23,10.01,12.19,24.22,22,False
+0203,Low and stable,4.97,2.64,5.27,1.59,3.54,13.07,9,True
+0204,Low and stable,1.74,5.51,7.84,1.66,0.62,13.17,12,True
+0205,Low and stable,5.75,5.03,3.69,4.97,11.93,2.32,20,False
+0206,Low and stable,5.19,4.5,7.72,5.59,12.02,15.26,20,False
+0207,Severe escalation,5.04,3.22,5.28,2.51,37.03,190.11,40,False
+0301,Low and stable,2.69,4.9,2.31,8.86,16.32,11.13,53,False
+0302,Moderate escalation,7.07,3.64,3.51,14.17,18.25,16.0,13,True
+0303,Low and stable,3.21,2.31,2.77,10.45,9.49,8.08,20,False
+0304,Severe escalation,15.9,6.04,11.22,48.48,146.09,99.95,483,False
+0305,Moderate escalation,4.93,3.44,5.94,17.11,22.88,7.7,4,True
+0306,Moderate escalation,8.91,4.69,4.44,17.31,29.07,33.13,8,True
+0307,Moderate escalation,7.53,3.78,4.56,17.92,28.68,13.0,1,True
+0401,Low and stable,6.28,2.15,3.27,4.06,9.82,6.82,61,False
+0402,Low and stable,5.83,6.33,3.58,1.03,3.24,0.15,8,True
+0403,Low and stable,5.97,2.59,5.66,1.1,0.39,0.17,5,True
+0404,Low and stable,4.6,4.66,2.77,11.13,0.44,7.69,9,True
+0405,Low and stable,1.82,4.86,4.97,1.92,8.03,8.22,19,True
+0406,Low and stable,5.52,2.97,3.1,1.6,0.68,6.25,2,True
+0501,Low and stable,2.94,4.91,5.92,12.43,7.63,6.54,176,False
+0502,Low and stable,9.93,5.82,3.99,6.06,11.56,12.12,55,False
+0503,Low and stable,2.84,6.72,3.49,3.19,13.13,21.73,23,False
+0504,Low and stable,0.59,2.23,1.96,4.38,2.25,1.5,12,True
+0505,Low and stable,5.94,5.04,3.92,4.45,7.25,5.72,43,False
+0506,Low and stable,2.6,2.92,3.32,6.7,4.11,6.06,10,True
+0507,Low and stable,4.33,3.85,3.6,4.89,0.32,2.81,6,True
+0601,Low and stable,3.19,1.73,2.81,2.96,4.42,3.12,97,False
+0602,Low and stable,7.79,2.11,2.51,2.47,1.3,1.32,16,True
+0603,Low and stable,1.73,2.27,2.75,1.65,0.07,3.3,8,True
+0604,Low and stable,1.76,0.97,4.38,3.41,0.15,7.18,5,True
+0605,Low and stable,5.72,0.98,1.89,3.78,0.19,0.07,3,True
+0606,Low and stable,2.47,1.28,2.52,0.33,1.35,0.02,6,True
+0607,Low and stable,4.17,1.22,2.31,3.94,3.05,4.04,18,True
+0608,Low and stable,5.91,2.67,4.5,0.85,4.07,4.09,7,True
+0609,Low and stable,2.29,1.21,2.19,1.21,0.29,14.06,2,True
+0610,Low and stable,3.47,2.4,2.89,7.39,30.94,5.66,19,True
+0701,Severe escalation,9.05,8.1,8.17,17.2,58.9,106.22,1313,False
+0702,Severe escalation,14.12,7.02,10.45,16.52,87.75,72.51,141,False
+0703,Moderate escalation,10.04,8.37,9.1,13.58,34.89,57.63,5,True
+0704,Moderate escalation,10.86,7.69,8.94,15.49,27.41,43.59,4,True
+0705,Severe escalation,9.69,8.17,10.57,15.19,44.06,71.61,2,True
+0706,Severe escalation,16.09,10.2,12.81,18.38,52.48,132.06,320,False
+0707,Severe escalation,14.75,10.36,16.44,26.78,126.38,121.42,412,False
+0708,Moderate escalation,8.81,7.82,9.07,13.39,29.65,46.87,0,True
+0709,Severe escalation,10.48,11.07,9.85,17.52,65.69,103.88,385,False
+0710,Moderate escalation,5.69,6.71,7.73,10.75,16.68,23.12,13,True
+0711,Moderate escalation,11.67,7.25,9.4,17.91,36.29,48.18,26,False
+0712,Severe escalation,8.49,7.63,7.96,10.49,43.84,96.94,284,False
+0713,Moderate escalation,7.58,7.34,8.41,11.57,13.0,39.35,21,False
+0714,Moderate escalation,10.26,8.44,9.16,15.13,36.0,51.26,4,True
+0801,Severe escalation,18.95,11.13,11.8,24.94,148.85,97.03,1451,False
+0802,Moderate escalation,19.53,10.54,11.44,14.55,34.81,29.92,99,False
+0803,Moderate escalation,16.65,10.82,12.13,14.48,28.81,14.52,45,False
+0804,Moderate escalation,16.11,10.52,10.93,12.94,43.46,24.4,290,False
+0805,Severe escalation,33.91,15.14,17.04,25.86,78.89,39.16,260,False
+0806,Severe escalation,14.77,11.53,12.72,21.73,54.31,42.21,157,False
+0807,Moderate escalation,24.09,15.15,12.63,15.61,49.75,34.04,107,False
+0901,Severe escalation,8.81,6.9,7.76,20.7,65.49,76.38,10832,False
+0902,Severe escalation,9.91,8.01,7.24,14.69,65.15,81.91,99,False
+0903,Severe escalation,8.65,7.17,8.9,22.92,90.14,151.89,175,False
+0904,Severe escalation,6.71,6.66,7.94,16.97,82.28,85.35,259,False
+0905,Moderate escalation,6.37,6.48,6.73,13.77,39.54,40.01,47,False
+0906,Moderate escalation,4.66,5.67,5.51,11.1,40.25,41.97,471,False
+0907,Severe escalation,6.42,4.76,8.99,19.91,90.46,152.71,1835,False
+0908,Severe escalation,10.65,6.28,9.23,24.56,42.62,83.67,312,False
+0909,Severe escalation,28.54,14.55,13.6,20.98,62.02,39.49,251,False
+0910,Moderate escalation,2.93,5.31,8.36,18.61,59.83,22.92,487,False
+0911,Severe escalation,16.64,11.0,8.01,31.53,98.13,148.18,599,False
+0912,Severe escalation,7.65,6.78,8.21,11.76,51.66,74.3,144,False
+0913,Severe escalation,8.55,6.51,9.0,19.6,70.67,39.89,57,False
+0914,Moderate escalation,7.06,5.58,7.74,11.88,39.55,28.73,93,False
+0916,Moderate escalation,6.43,5.28,5.57,10.95,29.71,47.82,195,False
+0918,Moderate escalation,6.88,5.44,9.92,12.45,20.37,60.02,93,False
+0919,Moderate escalation,7.58,6.52,6.31,8.08,23.25,51.13,114,False
+0920,Severe escalation,8.28,8.39,8.72,15.5,89.24,82.56,331,False
+0921,Severe escalation,6.87,5.01,5.9,9.5,69.99,112.63,261,False
+0922,Severe escalation,13.16,6.8,7.99,14.58,35.9,70.74,87,False
+0923,Severe escalation,8.26,5.66,7.75,17.45,40.85,82.2,40,False
+0924,Severe escalation,5.93,7.33,6.49,15.51,31.41,87.38,65,False
+0925,Severe escalation,7.69,7.19,6.88,15.84,56.05,86.5,90,False
+0927,Severe escalation,12.21,6.35,6.69,13.78,40.96,77.17,33,False
+0928,Moderate escalation,10.87,5.68,8.9,16.27,34.77,50.91,30,False
+1001,Low and stable,5.64,4.36,4.58,4.33,6.0,10.88,157,False
+1002,Low and stable,2.1,1.23,5.05,4.66,2.76,3.58,18,True
+1003,Low and stable,6.5,3.59,4.5,5.39,8.98,8.84,41,False
+1004,Low and stable,4.02,2.34,4.22,4.97,2.92,2.09,47,False
+1005,Low and stable,7.63,3.26,6.49,3.92,0.21,7.08,10,True
+1006,Low and stable,6.92,2.03,11.38,3.34,2.8,5.45,17,True
+1101,Low and stable,2.69,2.25,1.99,1.98,7.44,9.5,131,False
+1102,Low and stable,2.02,1.18,2.93,0.24,1.98,3.85,6,True
+1103,Low and stable,1.84,1.07,1.63,1.47,13.78,10.96,21,False
+1104,Low and stable,1.21,1.58,1.1,0.41,3.52,3.54,2,True
+1105,Low and stable,4.63,1.96,1.44,5.29,7.08,20.72,6,True
+1106,Low and stable,5.01,3.98,1.1,0.41,0.32,3.63,5,True
+1107,Low and stable,7.72,1.67,4.38,3.51,4.14,0.3,7,True
+1108,Low and stable,12.62,3.61,2.29,2.51,10.45,5.44,17,True
+1109,Low and stable,0.86,4.24,0.86,2.08,0.2,0.17,4,True
+1110,Low and stable,1.12,3.86,1.05,2.81,0.28,9.0,6,True
+1111,Low and stable,0.72,3.74,3.77,1.68,1.78,0.13,8,True
+1112,Low and stable,1.73,3.46,1.44,0.7,0.63,0.52,1,True
+1113,Low and stable,1.29,1.63,1.13,3.11,12.99,9.74,8,True
+1114,Low and stable,4.07,1.81,1.29,0.53,4.77,0.34,2,True
+1115,Low and stable,5.54,3.81,1.63,0.97,1.03,0.88,2,True
+1116,Low and stable,2.04,2.12,3.79,13.15,0.98,11.51,4,True
+1201,Severe escalation,9.68,7.76,11.65,18.77,59.85,139.56,939,False
+1202,Severe escalation,13.51,9.08,9.96,11.52,51.84,74.76,148,False
+1203,Severe escalation,12.45,7.83,9.39,9.95,32.02,83.67,71,False
+1204,Severe escalation,12.2,9.68,14.65,27.95,154.94,259.0,485,False
+1205,Severe escalation,17.55,8.8,10.93,24.58,102.14,61.41,992,False
+1206,Severe escalation,14.19,8.3,11.22,15.24,73.37,130.66,180,False
+1207,Severe escalation,9.66,10.17,10.2,16.48,80.63,69.71,302,False
+1208,Severe escalation,16.18,8.02,9.58,9.48,46.91,87.29,288,False
+1209,Severe escalation,14.4,10.26,11.61,11.5,48.58,99.23,96,False
+1210,Severe escalation,14.99,7.72,11.84,11.27,76.68,156.54,461,False
+1211,Severe escalation,11.76,7.29,12.19,6.5,53.16,84.51,176,False
+1212,Severe escalation,9.69,9.64,9.82,12.72,63.03,82.7,152,False
+1213,Severe escalation,10.93,7.55,10.53,14.78,77.94,168.92,122,False
+1301,Severe escalation,3.75,5.53,5.48,6.05,52.55,86.51,1083,False
+1302,Moderate escalation,6.7,5.11,4.89,12.23,46.06,16.63,77,False
+1303,Moderate escalation,6.33,7.54,5.15,14.0,35.87,29.63,267,False
+1304,Moderate escalation,7.39,10.77,10.96,12.46,29.54,28.46,263,False
+1305,Moderate escalation,5.75,7.64,8.79,9.11,19.0,13.0,33,False
+1306,Moderate escalation,1.25,3.86,3.61,4.81,14.96,34.39,87,False
+1307,Moderate escalation,2.97,5.27,5.02,4.37,31.46,24.46,23,False
+1308,Severe escalation,10.3,6.35,6.43,12.96,61.91,114.02,1211,False
+1309,Moderate escalation,5.21,6.67,6.34,7.98,36.5,69.2,270,False
+1310,Moderate escalation,2.82,3.79,4.99,6.94,32.46,31.47,61,False
+1311,Moderate escalation,8.14,9.39,7.27,7.49,13.44,51.66,63,False
+1312,Moderate escalation,3.84,4.35,4.54,3.75,18.15,33.6,47,False
+1313,Moderate escalation,6.66,5.19,4.98,11.55,22.07,43.43,94,False
+1314,Severe escalation,2.09,4.71,5.7,10.94,47.42,87.24,212,False
+1315,Moderate escalation,6.08,3.77,5.46,4.48,44.99,55.21,100,False
+1316,Moderate escalation,5.32,6.28,6.14,6.47,19.72,22.37,35,False
+1317,Severe escalation,13.95,11.03,6.61,20.7,115.09,48.25,349,False
+1318,Severe escalation,3.98,5.37,6.64,16.47,46.45,68.44,33,False
+1319,Moderate escalation,5.17,5.12,5.44,8.47,65.42,48.42,73,False
+1320,Moderate escalation,6.38,4.68,5.77,7.38,25.23,31.09,22,False
+1321,Moderate escalation,5.25,5.66,7.74,9.03,35.63,68.27,81,False
+1322,Severe escalation,7.37,6.24,6.07,9.74,60.13,52.78,75,False
+1401,Low and stable,4.09,3.38,6.83,6.89,14.77,5.92,48,False
+1402,Low and stable,1.46,3.39,4.76,2.84,6.87,16.92,15,True
+1403,Low and stable,6.38,4.07,3.88,1.94,18.53,9.81,9,True
+1404,Low and stable,6.99,5.18,4.8,6.96,19.64,11.49,15,True
+1405,Low and stable,6.57,4.12,3.91,1.98,5.74,0.54,4,True
+1406,Low and stable,4.36,4.12,4.66,7.43,14.31,10.06,22,False
+1407,Low and stable,2.11,3.09,3.86,4.45,5.06,8.44,4,True
+1408,Low and stable,2.81,4.64,4.36,2.84,11.1,10.76,3,True
+1409,Low and stable,2.77,3.2,5.18,2.42,5.46,9.85,15,True
+1410,Low and stable,2.44,4.37,5.09,2.29,1.65,0.67,2,True
+1411,Low and stable,3.25,4.89,4.57,3.44,17.58,1.89,2,True
+1412,Low and stable,2.25,3.18,3.97,2.02,5.73,14.14,4,True
+1501,Low and stable,6.99,4.05,1.33,2.52,15.58,13.94,72,False
+1503,Low and stable,3.93,3.78,1.62,3.18,9.55,4.79,15,True
+1504,Low and stable,4.86,4.34,0.96,1.16,1.71,5.74,2,True
+1507,Low and stable,12.24,3.51,3.47,5.47,2.29,14.62,8,True
+1509,Low and stable,7.59,4.77,1.19,6.51,10.97,19.26,6,True
+1601,Low and stable,6.66,1.98,6.77,4.81,18.61,9.58,80,False
+1602,Low and stable,7.69,1.16,6.62,3.77,16.25,12.48,14,True
+1603,Low and stable,10.04,1.61,6.09,6.77,5.06,10.41,4,True
+1604,Low and stable,8.85,3.11,6.39,2.09,6.82,0.54,5,True
+1701,Low and stable,5.33,4.24,4.77,5.13,8.85,9.13,2055,False
+1702,Low and stable,2.51,5.06,3.32,3.33,5.42,9.74,62,False
+1703,Low and stable,5.87,4.23,3.47,3.94,3.36,7.42,56,False
+1704,Low and stable,8.1,4.15,4.77,6.75,9.36,6.94,34,False
+1705,Low and stable,2.96,4.05,2.99,2.48,7.16,5.73,52,False
+1707,Low and stable,7.0,5.66,5.95,5.97,3.79,13.88,16,True
+1708,Low and stable,9.09,6.6,5.94,1.82,6.25,14.86,18,True
+1709,Moderate escalation,6.0,7.22,5.87,8.39,13.05,41.8,48,False
+1801,Low and stable,1.41,2.75,2.82,4.12,7.53,11.25,225,False
+1802,Low and stable,2.24,6.57,3.52,2.5,15.21,4.55,18,True
+1803,Low and stable,3.98,2.08,3.28,1.31,9.16,17.71,8,True
+1804,Low and stable,0.84,2.23,1.96,5.21,0.71,0.85,1,True
+1805,Low and stable,3.06,1.87,1.61,1.07,0.39,24.14,8,True
+1806,Low and stable,0.43,1.65,1.4,0.85,2.74,0.34,1,True
+1807,Low and stable,1.66,1.43,2.42,2.43,3.12,9.11,25,False
+1808,Low and stable,4.41,4.65,2.41,3.46,5.78,0.16,19,True
+1809,Low and stable,3.2,1.9,1.63,1.09,7.1,7.15,5,True
+1901,Low and stable,4.73,2.5,3.74,4.58,1.72,8.06,14,True
+1902,Low and stable,1.8,3.41,3.19,1.1,4.78,9.67,3,True
+1903,Low and stable,2.2,4.69,4.61,13.31,0.68,8.0,6,True
+1904,Low and stable,2.16,3.67,3.47,1.46,0.72,2.08,0,True
+1905,Low and stable,1.15,4.29,4.99,0.61,10.13,15.99,18,True
+1906,Moderate escalation,6.38,4.26,3.08,3.64,7.33,33.76,16,True
+1907,Low and stable,2.07,4.59,4.49,1.32,6.25,12.48,5,True
+1908,Low and stable,6.96,4.46,3.29,1.22,0.54,1.57,3,True
+1909,Moderate escalation,2.43,6.96,5.98,1.67,43.25,57.99,17,True
+2001,Low and stable,0.0,1.24,0.0,0.47,0.0,0.0,0,True
+2002,Low and stable,0.0,1.57,0.0,0.9,0.0,0.0,0,True
+2003,Low and stable,0.0,2.37,0.0,2.69,0.0,0.0,2,True
+2101,Severe escalation,23.64,17.74,16.51,19.38,58.65,61.63,444,False
+2102,Moderate escalation,18.46,15.23,14.01,14.24,21.35,33.28,9,True
+2103,Moderate escalation,22.37,16.68,17.11,19.34,40.29,26.39,35,False
+2104,Severe escalation,15.67,15.16,13.31,14.79,30.64,113.06,200,False
+2105,Moderate escalation,18.71,16.13,14.71,18.51,28.08,45.85,4,True
+2106,Moderate escalation,18.0,15.36,14.85,15.99,45.26,21.82,21,False
+2107,Moderate escalation,18.27,16.26,14.52,17.22,23.73,36.92,14,True
+2201,Moderate escalation,11.01,5.33,8.89,4.73,20.47,78.99,253,False
+2202,Low and stable,9.92,6.49,7.7,2.43,6.05,22.84,1,True
+2203,Moderate escalation,14.56,6.41,7.91,4.82,32.15,65.9,142,False
+2204,Low and stable,9.33,7.84,8.59,3.75,12.83,12.22,26,False
+2301,Moderate escalation,8.92,5.4,6.34,10.61,34.45,21.11,787,False
+2302,Moderate escalation,8.34,7.61,6.95,10.2,49.96,25.34,123,False
+2401,Moderate escalation,2.2,2.62,2.17,6.42,23.69,37.33,282,False
+2402,Severe escalation,5.0,4.06,1.42,10.35,79.4,77.67,425,False
+2403,Moderate escalation,4.36,6.64,2.78,6.98,50.97,47.48,213,False

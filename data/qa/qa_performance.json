@@ -1,0 +1,15 @@
+{
+  "browser": "Edg/157.0.4341.60",
+  "viewport": "1600x900",
+  "load_ms_median": 145,
+  "select_ms_median": 29,
+  "select_ms_max": 43,
+  "period_change_ms_median": 29,
+  "period_change_ms_max": 30,
+  "default_period_top3": [
+    "Puebloviejo",
+    "Las Naves",
+    "Balao"
+  ],
+  "page_errors": []
+}
