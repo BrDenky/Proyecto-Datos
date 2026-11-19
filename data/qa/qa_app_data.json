@@ -1,10 +1,14 @@
 {
   "geo_kb": 168,
-  "data_kb": 996,
+  "data_kb": 1923,
   "profile_rows": 50871,
+  "event_points": 44540,
+  "event_points_snapped_into_canton": 776,
+  "event_points_snapped_more_than_1km": 5,
   "checks": {
     "all_221_cantons_in_topology": true,
     "victims_conserved": true,
-    "profile_conserved": true
+    "profile_conserved": true,
+    "all_event_points_inside_drawn_canton": true
   }
 }

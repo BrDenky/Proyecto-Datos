@@ -24,6 +24,7 @@
   const GROUP_LINE = D.groupLines;
   const NAT_COLOR = "#3d3d3d";
   const FADE = 0.32;
+  const FOCUS_BG = "#e8e7e2"; // cantons outside the focus of a selection
 
   // ---------------------------------------------------------------- helpers
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -144,10 +145,11 @@
   // ---------------------------------------------------------------- selection API
   function select(i, opts = {}) {
     state.selected = state.selected === i && !opts.force ? null : i;
-    if (state.selected !== null && opts.zoom) map.zoomTo(state.selected);
+    if (state.selected !== null) map.zoomTo(state.selected);
+    else map.resetZoom();
     renderAll("selection");
   }
-  function clearSelection() { if (state.selected !== null) { state.selected = null; renderAll("selection"); } }
+  function clearSelection() { if (state.selected !== null) { state.selected = null; map.resetZoom(); renderAll("selection"); } }
 
   function setPeriod(m0, m1, source) {
     m0 = Math.max(0, Math.min(NM - 1, m0));
@@ -181,11 +183,21 @@
     const root = svg.append("g").attr("class", "zoom-root");
     const gCantons = root.append("g");
     const gBorders = root.append("g");
-    const gDensity = root.append("g").attr("class", "density");
     const gSel = root.append("g");
     const gMarkers = root.append("g").attr("class", "markers");
     const gLabels = root.append("g").attr("class", "labels");
     const gInset = svg.append("g").attr("class", "inset");
+
+    // Event layer: one dot per geolocated victim at its recorded location (canvas: ~45k points).
+    const canvas = document.createElement("canvas");
+    canvas.className = "map-points";
+    svg.node().after(canvas);
+    const ctx = canvas.getContext("2d");
+    const PTS = D.points, NP = PTS.length / 4;
+    const ptX = new Float32Array(NP), ptY = new Float32Array(NP);
+    const ptGal = new Uint8Array(NP);
+    for (let j = 0; j < NP; j++) ptGal[j] = C[PTS[4 * j + 3]].prov === "20" ? 1 : 0;
+    let dpr = 1;
 
     let W = 0, H = 0, k = 1;
     const zoom = d3.zoom().scaleExtent([1, 14])
@@ -195,6 +207,7 @@
         root.attr("transform", ev.transform);
         styleForZoom();
         placeLabels(ev.transform);
+        drawPoints(ev.transform);
       });
     svg.call(zoom).on("dblclick.zoom", null);
     // Clicking the sea (not a canton) clears the selection; d3-zoom suppresses this click after a drag.
@@ -208,19 +221,26 @@
       // The legend and the Galápagos inset sit in the bottom-right corner, over Peru, where
       // they cover no canton; the mainland can therefore use the full height of the panel.
       // Reserve the height of the taller legend (trajectory groups) so the inset never overlaps it.
-      const legendH = 124;
+      const legendH = 142;
       proj.fitExtent([[12, 10], [W - 44, H - 10]], mainland);
       const iw = Math.min(150, W * 0.26), ih = iw * 0.62;
       const ix = W - iw - 10, iy = Math.max(10, H - legendH - ih - 18);
       projGal.fitExtent([[ix + 8, iy + 16], [ix + iw - 8, iy + ih - 6]], gal);
       gInset.selectAll("*").remove();
+      dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
+      for (let j = 0; j < NP; j++) {
+        const xy = (ptGal[j] ? projGal : proj)([PTS[4 * j] / 1e4, PTS[4 * j + 1] / 1e4]);
+        ptX[j] = xy[0]; ptY[j] = xy[1];
+      }
       gInset.append("rect").attr("class", "inset-frame").attr("x", ix).attr("y", iy).attr("width", iw).attr("height", ih).attr("rx", 6);
       gInset.append("text").attr("class", "inset-label").attr("x", ix + 7).attr("y", iy + 12).text("Galápagos (inset)");
       gInset.selectAll("path.canton").data(gal.features, (f) => f.properties.code).join("path")
         .attr("class", "canton").attr("d", pathGal);
       bindCantonEvents(gInset.selectAll("path.canton"));
       draw();
-      svg.call(zoom.transform, d3.zoomIdentity);
+      svg.call(zoom.transform, focusTransform(state.selected)); // a resize keeps the focus on the selection
     }
 
     function bindCantonEvents(sel) {
@@ -243,13 +263,6 @@
       gBorders.append("path").attr("class", "prov-borders").attr("d", path(provMesh));
       gBorders.append("path").attr("class", "prov-borders").style("stroke", "#9a9a9a").attr("d", path(provOutline));
 
-      // Density layer (cells with >= 5 victims, whole period)
-      const dmax = d3.max(D.density, (d) => d[2]);
-      const rScale = d3.scaleSqrt().domain([0, dmax]).range([0, 16]);
-      gDensity.selectAll("circle").data(D.density.filter((d) => d[0] > -85)).join("circle")
-        .attr("cx", (d) => proj([d[0], d[1]])[0]).attr("cy", (d) => proj([d[0], d[1]])[1])
-        .attr("data-r", (d) => rScale(d[2]));
-
       // Labels: provincial capitals + 12 cantons with most victims (+ selected)
       const labelIdx = C.map((c, i) => i).filter((i) => (C[i].capital || C[i].top) && !isGal(i));
       gMarkers.selectAll("rect").data(labelIdx.filter((i) => C[i].capital)).join("rect")
@@ -265,8 +278,30 @@
       update();
     }
 
+    /** Dots for the victims of the period (only the selected canton's when one is in focus). */
+    function drawPoints(t = d3.zoomTransform(svg.node())) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!state.density || !W) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const { m0, m1, selected } = state;
+      const focus = selected !== null;
+      const r = Math.min(3.2, (focus ? 1.7 : 1.25) * Math.pow(t.k, 0.3));
+      ctx.fillStyle = focus ? "rgba(15, 15, 15, .62)" : "rgba(25, 25, 25, .42)";
+      ctx.beginPath();
+      for (let j = 0; j < NP; j++) {
+        const m = PTS[4 * j + 2];
+        if (m < m0 || m > m1 || (focus && PTS[4 * j + 3] !== selected)) continue;
+        // Galápagos dots live in the fixed inset; mainland dots follow the zoom
+        const sx = ptGal[j] ? ptX[j] : t.applyX(ptX[j]), sy = ptGal[j] ? ptY[j] : t.applyY(ptY[j]);
+        if (sx < -4 || sy < -4 || sx > W + 4 || sy > H + 4) continue;
+        ctx.moveTo(sx + r, sy);
+        ctx.arc(sx, sy, r, 0, 2 * Math.PI);
+      }
+      ctx.fill();
+    }
+
     function styleForZoom() {
-      gDensity.selectAll("circle").attr("r", function () { return +this.getAttribute("data-r") / Math.sqrt(k); });
       const s = 5 / k;
       gMarkers.selectAll("rect").attr("width", s).attr("height", s)
         .attr("x", function () { return +this.getAttribute("data-x") - s / 2; })
@@ -306,13 +341,19 @@
       const s = period.stats;
       const fill = (i) => (state.mapMode === "rate" ? RATE_COLORS[rateClass(s[i].rate)] : GROUP_COLORS[C[i].group]);
       const faded = (i) => (state.mapMode === "rate" ? s[i].v < SMALL_N : C[i].unreliableGroup);
+      // Focus: with a canton selected, only that canton keeps its colour (and reacts to the period)
+      const sel = state.selected;
+      const out = (i) => sel !== null && i !== sel;
       svg.selectAll("path.canton")
-        .attr("fill", (f) => fill(byCode.get(f.properties.code)))
-        .attr("fill-opacity", (f) => (faded(byCode.get(f.properties.code)) ? FADE : 1));
-      gDensity.style("display", state.density ? null : "none");
+        .classed("out-of-focus", (f) => out(byCode.get(f.properties.code)))
+        .attr("fill", (f) => (out(byCode.get(f.properties.code)) ? FOCUS_BG : fill(byCode.get(f.properties.code))))
+        .attr("fill-opacity", (f) => { const i = byCode.get(f.properties.code); return !out(i) && faded(i) ? FADE : 1; });
+      svg.classed("focus", sel !== null);
+      // The Galápagos inset would cover the zoomed mainland canton: hide it while one is in focus
+      svg.classed("focus-main", sel !== null && !isGal(sel));
+      drawPoints();
 
       // Selected outline (drawn on top; never intercepts clicks)
-      const sel = state.selected;
       const inMain = sel !== null && !isGal(sel);
       gSel.selectAll("path").data(inMain ? [featByIdx[sel], featByIdx[sel]] : []).join("path")
         .attr("class", (d, j) => (j === 0 ? "sel-outline-halo" : "sel-outline")).attr("d", path);
@@ -335,24 +376,33 @@
 
     function legend() {
       const el = d3.select("#map-legend");
+      const dots = state.density
+        ? `<div class="faded"><i class="dot"></i>1 dot = 1 victim at its recorded location${state.selected !== null ? ` (${esc(C[state.selected].name)})` : ""}</div>`
+        : "";
       if (state.mapMode === "rate") {
         el.html(`<div class="legend-title">Rate per 100,000 (annual-equivalent)</div>
           <div class="row">${RATE_COLORS.map((c, j) => `<div class="sw"><i style="background:${c}"></i>${RATE_LABELS[j]}</div>`).join("")}</div>
-          <div class="faded"><i style="background:${RATE_COLORS[4]};opacity:${FADE}"></i>faded: &lt; ${SMALL_N} victims in period</div>`);
+          <div class="faded"><i style="background:${RATE_COLORS[4]};opacity:${FADE}"></i>faded: &lt; ${SMALL_N} victims in period</div>${dots}`);
       } else {
         el.html(`<div class="legend-title">Trajectory group, 2014–2025</div>
           ${D.groups.map((g, j) => `<div class="cat"><i style="background:${GROUP_COLORS[j]}"></i>${g} <span style="color:var(--muted)">(${C.filter((c) => c.group === j).length})</span></div>`).join("")}
-          <div class="faded"><i style="background:${GROUP_COLORS[0]};opacity:${FADE}"></i>faded: &lt; ${SMALL_N} victims 2014–2025</div>`);
+          <div class="faded"><i style="background:${GROUP_COLORS[0]};opacity:${FADE}"></i>faded: &lt; ${SMALL_N} victims 2014–2025</div>${dots}`);
       }
     }
 
-    function zoomTo(i) {
-      if (isGal(i)) return;
+    function focusTransform(i) {
+      if (i === null || isGal(i)) return d3.zoomIdentity;
       const [[x0, y0], [x1, y1]] = path.bounds(featByIdx[i]);
-      const scale = Math.min(8, 0.4 / Math.max((x1 - x0) / W, (y1 - y0) / H));
-      const kk = Math.max(1, scale);
-      const t = d3.zoomIdentity.translate(W / 2, H / 2).scale(kk).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
-      svg.transition().duration(600).call(zoom.transform, t);
+      const kk = Math.max(1, Math.min(14, 0.6 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
+      return d3.zoomIdentity.translate(W / 2, H / 2).scale(kk).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+    }
+    function zoomTo(i) {
+      if (!W) return;
+      svg.interrupt("focus").transition("focus").duration(850).ease(d3.easeCubicInOut).call(zoom.transform, focusTransform(i));
+    }
+    function resetZoom() {
+      if (!W) return;
+      svg.interrupt("focus").transition("focus").duration(650).ease(d3.easeCubicInOut).call(zoom.transform, d3.zoomIdentity);
     }
 
     d3.selectAll(".map-zoom button").on("click", function () {
@@ -361,7 +411,7 @@
       else svg.transition().duration(250).call(zoom.scaleBy, a === "in" ? 1.6 : 1 / 1.6);
     });
 
-    return { layout, update, zoomTo };
+    return { layout, update, zoomTo, resetZoom };
   })();
 
   // ======================================================================
@@ -429,7 +479,8 @@
     function draw() {
       const sel = state.selected;
       const selSeries = sel !== null ? cantonSeries(sel) : null;
-      const all = [natSeries, ...grpSeries, ...(selSeries ? [selSeries] : [])];
+      // A selected canton is shown on its own: the reference lines would hide it
+      const all = selSeries ? [selSeries] : [natSeries, ...grpSeries];
       const ymax = d3.max(all, (s) => d3.max(s, (d) => d.rate));
       y.domain([0, ymax * 1.04]).nice().range([ih, 0]);
 
@@ -449,11 +500,12 @@
         .attr("text-anchor", (d, j) => (j === 0 ? "end" : "start")).text((d) => d.label);
 
       const line = d3.line().x((d) => x(d.m + 0.5)).y((d) => y(d.rate)).curve(d3.curveMonotoneX);
-      const series = [
-        ...grpSeries.map((s, j) => ({ key: `g${j}`, s, cls: "series", color: GROUP_LINE[j], label: D.groups[j], order: D.groups.length - 1 - j })),
-        { key: "nat", s: natSeries, cls: "series national", color: NAT_COLOR, label: "National", order: 5 },
-        ...(selSeries ? [{ key: "sel", s: selSeries, cls: "series selected", color: "#111", label: C[sel].name, order: 9 }] : []),
-      ].sort((a, b) => a.order - b.order);
+      const series = (selSeries
+        ? [{ key: "sel", s: selSeries, cls: "series selected", color: "#111", label: C[sel].name, order: 9 }]
+        : [
+          ...grpSeries.map((s, j) => ({ key: `g${j}`, s, cls: "series", color: GROUP_LINE[j], label: D.groups[j], order: D.groups.length - 1 - j })),
+          { key: "nat", s: natSeries, cls: "series national", color: NAT_COLOR, label: "National", order: 5 },
+        ]).sort((a, b) => a.order - b.order);
 
       gLines.selectAll("g.s").data(series, (d) => d.key).join((e) => {
         const gg = e.append("g").attr("class", "s");
@@ -510,11 +562,12 @@
       const [px] = d3.pointer(ev, g.node());
       const m = Math.max(0, Math.min(NM - 1, Math.floor(x.invert(px))));
       const sel = state.selected;
-      const rows = [
-        ...(sel !== null ? [{ label: C[sel].name, color: "#111", d: cantonSeries(sel)[m] }] : []),
-        { label: "National", color: NAT_COLOR, d: natSeries[m], dashed: true },
-        ...grpSeries.map((s, j) => ({ label: D.groups[j], color: GROUP_LINE[j], d: s[m] })),
-      ];
+      const rows = sel !== null
+        ? [{ label: C[sel].name, color: "#111", d: cantonSeries(sel)[m] }]
+        : [
+          { label: "National", color: NAT_COLOR, d: natSeries[m], dashed: true },
+          ...grpSeries.map((s, j) => ({ label: D.groups[j], color: GROUP_LINE[j], d: s[m] })),
+        ];
       gCross.style("display", null);
       gCross.selectAll("line").data([0]).join("line").attr("x1", x(m + 0.5)).attr("x2", x(m + 0.5)).attr("y1", 0).attr("y2", ih);
       gCross.selectAll("circle").data(rows).join("circle").attr("r", 3.5).attr("cx", x(m + 0.5)).attr("cy", (r) => y(r.d.rate)).attr("fill", (r) => r.color);

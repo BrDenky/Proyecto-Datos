@@ -6,8 +6,9 @@ Victim-level rows are read in memory only. Published outputs are aggregates:
                                        (each dimension aggregated separately, never crossed)
   data/processed/density_cells.csv     victims per ~5.5 km cell, whole period (cells with >= 5 only)
   data/processed/label_points.csv      median event location (label anchor), cantons with >= 20 events only
-A local-only coordinate cache (data/raw/.cache_points.csv.gz) is written for the
-spatial checks of 03_geometry.py; it stays in data/raw and is never distributed.
+A coordinate cache (data/raw/.cache_points.csv.gz: canton, lon, lat, month) is written for the
+spatial checks of 03_geometry.py and for the exact-location event layer that
+05_build_app_data.py packages for the map.
 """
 import numpy as np
 import pandas as pd
@@ -54,8 +55,8 @@ prof.to_csv(PROCESSED / "profile_month.csv", index=False)
 lat = pd.to_numeric(df["coordenada_y"].str.replace(",", ".", regex=False), errors="coerce")
 lon = pd.to_numeric(df["coordenada_x"].str.replace(",", ".", regex=False), errors="coerce")
 valid = lat.between(-5.1, 1.7) & lon.between(-92.1, -75.1)
-pts = pd.DataFrame({"code": df.code, "lon": lon, "lat": lat, "year": df.date.dt.year})[valid]
-pts[["code", "lon", "lat"]].to_csv(RAW / ".cache_points.csv.gz", index=False)
+pts = pd.DataFrame({"code": df.code, "lon": lon, "lat": lat, "year": df.date.dt.year, "m": df.m})[valid]
+pts[["code", "lon", "lat", "m"]].to_csv(RAW / ".cache_points.csv.gz", index=False)
 
 # Median event location as label anchor, only where it cannot point at one event:
 # with few victims the median *is* a victim's location. Other cantons get a point
