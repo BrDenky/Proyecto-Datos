@@ -106,6 +106,7 @@
     compare: [],             // [{ i, color }] in the order they were added
     rankTab: "rank",         // V2 in compare mode: "rank" | "compare"
     expanded: null,          // null | "rank" | "profile": V2 or V4 takes the whole bottom row
+    profileFocus: 0,         // expanded V4: index of the dimension shown large
   };
   const compareColor = (i) => { const d = state.compare.find((c) => c.i === i); return d ? d.color : null; };
   /** Cantons in focus: the compared ones in compare mode, otherwise the selected one. */
@@ -252,14 +253,18 @@
     const gCantons = root.append("g");
     const gBorders = root.append("g");
     const gSel = root.append("g");
-    const gMarkers = root.append("g").attr("class", "markers");
-    const gLabels = root.append("g").attr("class", "labels");
+    // Labels and capital markers live in an overlay SVG above the event dots (canvas), so names stay readable
+    const overlay = d3.create("svg").attr("id", "map-overlay").attr("aria-hidden", "true");
+    const overlayRoot = overlay.append("g");
+    const gMarkers = overlayRoot.append("g").attr("class", "markers");
+    const gLabels = overlayRoot.append("g").attr("class", "labels");
     const gInset = svg.append("g").attr("class", "inset");
 
     // Event layer: one dot per geolocated victim at its recorded location (canvas: ~45k points).
     const canvas = document.createElement("canvas");
     canvas.className = "map-points";
     svg.node().after(canvas);
+    canvas.after(overlay.node());
     const ctx = canvas.getContext("2d");
     const PTS = D.points, NP = PTS.length / 4;
     const ptX = new Float32Array(NP), ptY = new Float32Array(NP);
@@ -273,6 +278,7 @@
       .on("zoom", (ev) => {
         k = ev.transform.k;
         root.attr("transform", ev.transform);
+        overlayRoot.attr("transform", ev.transform);
         styleForZoom();
         placeLabels(ev.transform);
         drawPoints(ev.transform);
@@ -430,6 +436,7 @@
         .attr("fill", (f) => (out(byCode.get(f.properties.code)) ? FOCUS_BG : fill(byCode.get(f.properties.code))))
         .attr("fill-opacity", (f) => { const i = byCode.get(f.properties.code); return !out(i) && faded(i) ? FADE : 1; });
       svg.classed("focus", fs.length > 0);
+      overlay.classed("focus", fs.length > 0);
       updateInset();
       drawPoints();
 
@@ -938,6 +945,7 @@
   const profile = (() => {
     const svg = d3.select("#profile");
     const g = svg.append("g");
+    const gBig = svg.append("g").attr("class", "big");
     const dims = D.profile.dims;
     const rows = D.profile.rows;
     let W = 0, H = 0;
@@ -967,101 +975,47 @@
       draw();
     }
 
-    // ---- analysis (expanded V4) ----------------------------------------------------
-    const VAGUE = new Set(["Unknown", "Undetermined", "Other"]); // never reported as "the" main or distinctive category
-    /** Two-proportion z statistic: share a/n against share b/m. */
-    function zTwo(a, n, b, m) {
-      if (!n || !m) return 0;
-      const p = (a + b) / (n + m);
-      const se = Math.sqrt(p * (1 - p) * (1 / n + 1 / m));
-      return se > 0 ? (a / n - b / m) / se : 0;
-    }
-    const pp = (v) => `${v >= 0 ? "+" : "−"}${d3.format(".0f")(Math.abs(v) * 100)} pp`;
-
-    /** Counts per dimension and category for the national total in an arbitrary window. */
-    function natCounts(m0, m1) {
-      const out = dims.map((d) => new Float64Array(d.cats.length));
-      for (let r = 0; r < rows.length; r += 5) {
-        const m = rows[r + 1];
-        if (m >= m0 && m <= m1) out[rows[r + 2]][rows[r + 3]] += rows[r + 4];
-      }
-      return out;
+    /** Shorten an SVG text with an ellipsis until it fits in `maxW` pixels (the full name stays in the tooltip). */
+    function fitText(node, full, maxW) {
+      if (node.getComputedTextLength() <= maxW) return;
+      let t = full;
+      while (t.length > 3 && node.getComputedTextLength() > maxW) { t = t.slice(0, -1); node.textContent = t.trimEnd() + "…"; }
     }
 
-    function analysisHTML(nat, subjects) {
-      const per = `${mLabel(state.m0)} – ${mLabel(state.m1)}`;
-      const sig = (z) => (Math.abs(z) >= 1.96 ? `<span class="sig" title="95% two-proportion test">significant</span>` : `<span class="nsig">within chance</span>`);
-      const blocks = dims.map((dim, k) => {
-        const cats = dim.cats.map((c, j) => j).filter((j) => !VAGUE.has(dim.cats[j]));
-        const N = d3.sum(nat[k]);
-        if (!subjects.length) {
-          // No canton in focus: national profile and its change against the previous period of the same length
-          const L = state.m1 - state.m0 + 1;
-          const prev = state.m0 - L >= 0 ? natCounts(state.m0 - L, state.m0 - 1)[k] : null;
-          const top = d3.greatest(cats, (j) => nat[k][j]);
-          let line2 = "";
-          if (prev) {
-            const P = d3.sum(prev);
-            const j = d3.greatest(cats, (j) => Math.abs(nat[k][j] / N - prev[j] / P));
-            const z = zTwo(nat[k][j], N, prev[j], P);
-            line2 = `<div class="an-line">Largest shift vs ${mLabel(state.m0 - L)} – ${mLabel(state.m0 - 1)}: <b>${esc(dim.cats[j])}</b> ${fmtPct(prev[j] / P)} → ${fmtPct(nat[k][j] / N)} (${pp(nat[k][j] / N - prev[j] / P)}) ${sig(z)}</div>`;
-          }
-          return `<section><h5>${esc(dim.title)}</h5>
-            <div class="an-line">Most common: <b>${esc(dim.cats[top])}</b> ${fmtPct(nat[k][top] / N)} of ${fmt0(N)} victims</div>${line2}</section>`;
-        }
-        const rowsHTML = subjects.map((sb) => {
-          const cnt = sb.counts[k], n = d3.sum(cnt);
-          const head = `<td><span class="sw" style="background:${sb.color}"></span>${esc(C[sb.i].name)}<small>${fmt0(n)}</small></td>`;
-          if (!n) return `<tr>${head}<td colspan="2" class="muted">no victims in the period</td></tr>`;
-          const top = d3.greatest(cats, (j) => cnt[j]);
-          // most distinctive: largest gap against the rest of the country, by test statistic
-          const zs = cats.map((j) => ({ j, z: zTwo(cnt[j], n, nat[k][j] - cnt[j], N - n), d: cnt[j] / n - (nat[k][j] - cnt[j]) / (N - n) }));
-          const dist = d3.greatest(zs, (e) => Math.abs(e.z));
-          const few = n < SMALL_N ? ` <span class="nsig" title="Fewer than ${SMALL_N} victims">few victims</span>` : "";
-          return `<tr>${head}
-            <td><b>${esc(dim.cats[top])}</b> ${fmtPct(cnt[top] / n)}<small>national ${fmtPct(nat[k][top] / N)}</small></td>
-            <td>${dist ? `<b>${esc(dim.cats[dist.j])}</b> ${pp(dist.d)} ${sig(dist.z)}` : "–"}${few}</td></tr>`;
-        }).join("");
-        // the category on which the compared cantons differ the most (only cantons with enough victims)
-        let contrast = "";
-        const solid = subjects.filter((sb) => d3.sum(sb.counts[k]) >= SMALL_N);
-        if (solid.length >= 2) {
-          const spread = cats.map((j) => {
-            const sh = solid.map((sb) => ({ sb, v: sb.counts[k][j] / d3.sum(sb.counts[k]) }));
-            const hi = d3.greatest(sh, (e) => e.v), lo = d3.least(sh, (e) => e.v);
-            return { j, hi, lo, gap: hi.v - lo.v };
-          });
-          const c = d3.greatest(spread, (e) => e.gap);
-          const z = zTwo(c.hi.v * d3.sum(c.hi.sb.counts[k]), d3.sum(c.hi.sb.counts[k]), c.lo.v * d3.sum(c.lo.sb.counts[k]), d3.sum(c.lo.sb.counts[k]));
-          contrast = `<div class="an-line">Biggest contrast: <b>${esc(dim.cats[c.j])}</b> — ${esc(C[c.hi.sb.i].name)} ${fmtPct(c.hi.v)} vs ${esc(C[c.lo.sb.i].name)} ${fmtPct(c.lo.v)} ${sig(z)}</div>`;
-        }
-        return `<section><h5>${esc(dim.title)}</h5>
-          <table><thead><tr><th>Canton</th><th>Main category</th><th>Most distinctive vs rest of country</th></tr></thead><tbody>${rowsHTML}</tbody></table>${contrast}</section>`;
-      }).join("");
-      const who = subjects.length ? (subjects.length > 1 ? "compared cantons" : esc(C[subjects[0].i].name)) : "Ecuador";
-      return `<div class="an-head"><b>Key findings · ${who}</b><span>${per}</span></div>${blocks}
-        <p class="an-note">“Unknown”, “Undetermined” and “Other” count in the shares but are never named as main or distinctive. Distinctive = largest gap against the rest of the country by a two-proportion test; <i>significant</i> = beyond what chance would produce at 95%.</p>`;
+    /** Tooltip for one category: national share and that of each canton in focus. */
+    function tipHTML(dim, k, j, nat, subjects) {
+      const N = d3.sum(nat[k]) || 1;
+      return `<h4>${esc(dim.title)}: ${esc(dim.cats[j])}</h4><div class="tt-sub">${mLabel(state.m0)} – ${mLabel(state.m1)}</div>
+        <table><tr><td><span class="sw" style="background:var(--nat-bar)"></span>National</td><td>${fmtPct(nat[k][j] / N)} (${fmt0(nat[k][j])})</td></tr>
+        ${subjects.map((sb) => {
+          const n = d3.sum(sb.counts[k]);
+          return `<tr><td><span class="sw" style="background:${sb.color}"></span>${esc(sb.name)}</td><td>${n ? `${fmtPct(sb.counts[k][j] / n)} (${fmt0(sb.counts[k][j])})` : "no victims"}</td></tr>`;
+        }).join("")}</table>`;
     }
 
     function draw() {
       if (!W || !H) return;
       const { nat, sel, cmp } = compute();
       const expanded = state.expanded === "profile";
-      if (expanded) {
-        const subjects = state.compareMode
-          ? state.compare.map((d, k) => ({ i: d.i, color: d.color, counts: cmp[k] }))
-          : state.selected !== null ? [{ i: state.selected, color: "#111", counts: sel }] : [];
-        d3.select("#profile-analysis").html(analysisHTML(nat, subjects));
-      }
       const hasSel = state.selected !== null;
       const cmpList = state.compareMode ? state.compare : [];
       const hasCmp = cmpList.length > 0;
-      d3.select("#v4-sub").html(hasCmp
+      // cantons drawn next to the national profile: the compared ones, or the selected one
+      const subjects = hasCmp ? cmpList.map((c, k) => ({ key: `c${c.i}`, name: C[c.i].name, color: c.color, counts: cmp[k] }))
+        : hasSel ? [{ key: "sel", name: C[state.selected].name, color: "#111", counts: sel }] : [];
+      d3.select("#v4-sub").html((hasCmp
         ? `<span class="key key-nat"></span>National · ${cmpList.map((d) => `<span class="key-dot" style="background:${d.color}"></span>${esc(C[d.i].name)}`).join(" ")} · share of victims`
-        : `<span class="key key-nat"></span>National <span class="key key-sel"></span>${hasSel ? esc(C[state.selected].name) : "Selected canton"} · share of victims`);
+        : `<span class="key key-nat"></span>National <span class="key key-sel"></span>${hasSel ? esc(C[state.selected].name) : "Selected canton"} · share of victims`)
+);
+      // Expanded, the enlarged chart carries its own legend (with counts): the subtitle would only repeat it
+      d3.select("#v4-sub").style("display", expanded ? "none" : null);
       ({ width: W, height: H } = svg.node().getBoundingClientRect()); // the legend line may wrap
+
+      // Expanded: the enlarged chart on the left, the four small charts on the right
+      const bigW = expanded ? Math.round(W * 0.58) : 0;
+      const sx0 = bigW, sW = W - bigW;
       const cols = 2, padX = 14, padTop = 2, gapY = 8;
-      const cw = (W - padX * (cols + 1)) / cols;
+      const cw = (sW - padX * (cols + 1)) / cols;
       // rows of the 2x2 grid share height in proportion to their number of categories
       const gridRows = [[0, 1], [2, 3]];
       const rowCats = gridRows.map((r) => d3.max(r, (k) => dims[k].cats.length));
@@ -1075,18 +1029,28 @@
       let yOff = padTop;
       const panels = [];
       gridRows.forEach((r, ri) => {
-        r.forEach((k, ci) => panels.push({ k, x: padX + ci * (cw + padX), y: yOff }));
+        r.forEach((k, ci) => panels.push({ k, x: sx0 + padX + ci * (cw + padX), y: yOff, h: titleH + rowCats[ri] * step + axisH }));
         yOff += titleH + rowCats[ri] * step + axisH + gapY;
       });
 
       const pg = g.selectAll("g.dim").data(panels, (p) => p.k).join((e) => {
         const gg = e.append("g").attr("class", "dim");
+        gg.append("rect").attr("class", "dim-frame");
         gg.append("text").attr("class", "dim-title");
         gg.append("g").attr("class", "axis");
         gg.append("g").attr("class", "gridline");
         gg.append("g").attr("class", "bars");
         return gg;
-      }).attr("transform", (p) => `translate(${p.x},${p.y})`);
+      }).attr("transform", (p) => `translate(${p.x},${p.y})`)
+        .classed("clickable", expanded)
+        .classed("active", (p) => expanded && p.k === state.profileFocus)
+        .on("click", (ev, p) => {
+          if (state.expanded !== "profile" || p.k === state.profileFocus) return;
+          state.profileFocus = p.k;
+          hideTip();
+          draw();
+        });
+      pg.select(".dim-frame").attr("x", -8).attr("y", -2).attr("width", cw + 14).attr("height", (p) => p.h + 2).attr("rx", 6);
 
       pg.each(function (p) {
         const gg = d3.select(this);
@@ -1112,7 +1076,8 @@
         }).attr("transform", (d) => `translate(0,${d.j * step})`);
         const hb = Math.max(4, step * 0.72);
         row.select(".hit").attr("x", -labelW).attr("width", labelW + x(1)).attr("height", step);
-        row.select(".cat").attr("x", -6).attr("y", step / 2 + 3.5).text((d) => d.c);
+        // long category names are shortened to the label column, so they never run into the neighbouring chart
+        row.select(".cat").attr("x", -6).attr("y", step / 2 + 3.5).text((d) => d.c).each(function (d) { fitText(this, d.c, labelW - 8); });
         row.select(".bar-nat").attr("y", (step - hb) / 2).attr("height", hb).attr("rx", 1.5).attr("width", (d) => x(d.ns));
         row.select(".bar-sel").attr("y", step / 2 - Math.max(1.5, hb * 0.2)).attr("height", Math.max(3, hb * 0.4)).attr("rx", 1)
           .attr("width", (d) => (hasSel && !hasCmp ? x(d.ss) : 0));
@@ -1124,13 +1089,74 @@
           .join("circle").attr("r", Math.max(2.6, Math.min(4, step * 0.24)))
           .attr("cx", (e) => x(e.v)).attr("cy", (e) => step / 2 + (e.k - (cmpList.length - 1) / 2) * dodge)
           .attr("fill", (e) => e.c.color);
-        row.on("pointerenter pointermove", (ev, d) => {
-          showTip(`<h4>${esc(dim.title)}: ${esc(d.c)}</h4><div class="tt-sub">${mLabel(state.m0)} – ${mLabel(state.m1)}</div>
-            <table><tr><td><span class="sw" style="background:var(--nat-bar)"></span>National</td><td>${fmtPct(d.ns)} (${fmt0(d.n)})</td></tr>
-            ${hasCmp ? cmpList.map((c, k) => `<tr><td><span class="sw" style="background:${c.color}"></span>${esc(C[c.i].name)}</td><td>${cTot[k] ? `${fmtPct(cmp[k][p.k][d.j] / cTot[k])} (${fmt0(cmp[k][p.k][d.j])})` : "no victims"}</td></tr>`).join("")
-              : hasSel ? `<tr><td><span class="sw" style="background:#111"></span>${esc(C[state.selected].name)}</td><td>${sTot ? `${fmtPct(d.ss)} (${fmt0(d.s)})` : "no victims"}</td></tr>` : ""}</table>`, ev);
-        }).on("pointerleave", hideTip);
+        row.on("pointerenter pointermove", (ev, d) => showTip(tipHTML(dim, p.k, d.j, nat, subjects)
+          + (expanded && p.k !== state.profileFocus ? `<div class="hint">Click to enlarge ${esc(dim.title.toLowerCase())}</div>` : ""), ev))
+          .on("pointerleave", hideTip);
       });
+
+      gBig.selectAll("*").remove();
+      if (expanded) drawBig(bigW, nat, subjects);
+    }
+
+    /** The enlarged chart: one bar per series (national + cantons in focus) and category, values written out. */
+    function drawBig(bigW, nat, subjects) {
+      const k = state.profileFocus, dim = dims[k];
+      const series = [{ key: "nat", name: "National", color: null, counts: nat }, ...subjects]
+        .map((sb) => ({ ...sb, n: d3.sum(sb.counts[k]) }));
+      const P = { l: 16, r: 16, t: 50, b: 26 };
+      const labelW = Math.min(150, bigW * 0.28), valueW = 74;
+      const plotW = Math.max(60, bigW - P.l - labelW - valueW - P.r);
+      const ncat = dim.cats.length;
+      const rowH = (H - P.t - P.b) / ncat;
+      const shown = series.filter((sb) => sb.n > 0);
+      const barH = Math.max(3, Math.min(18, (rowH * 0.9) / shown.length));
+      const maxShare = d3.max(shown, (sb) => d3.max(sb.counts[k], (v) => v / sb.n)) || 1;
+      const x = d3.scaleLinear().domain([0, Math.min(1, maxShare * 1.05)]).nice().range([0, plotW]);
+      const ox = P.l + labelW;
+
+      gBig.append("rect").attr("class", "big-bg").attr("x", 4).attr("y", 0).attr("width", bigW - 10).attr("height", H - 2).attr("rx", 8);
+      const title = gBig.append("text").attr("class", "big-title").attr("x", P.l).attr("y", 18).text(dim.title);
+      gBig.append("text").attr("class", "big-sub").attr("x", P.l + title.node().getComputedTextLength() + 10).attr("y", 18)
+        .text(`share of victims · ${mLabel(state.m0)} – ${mLabel(state.m1)}`);
+      // legend on its own line: series name and its number of victims
+      const leg = gBig.append("g").attr("class", "big-legend").attr("transform", `translate(${P.l},36)`);
+      let lx = 0;
+      series.forEach((sb) => {
+        const it = leg.append("g").attr("transform", `translate(${lx},0)`);
+        it.append("rect").attr("y", -8).attr("width", 10).attr("height", 10).attr("rx", 2)
+          .attr("class", sb.key === "nat" ? "bar-nat" : null).attr("fill", sb.color);
+        const t = it.append("text").attr("x", 14).text(`${sb.name.length > 14 ? sb.name.slice(0, 13) + "…" : sb.name} (${fmt0(sb.n)})`);
+        lx += 14 + t.node().getComputedTextLength() + 12;
+      });
+      if (lx > bigW - P.l - P.r) leg.attr("transform", `translate(${P.l},36) scale(${(bigW - P.l - P.r) / lx})`);
+
+      const plot = gBig.append("g").attr("transform", `translate(${ox},${P.t})`);
+      const ticks = Math.max(3, Math.floor(plotW / 80));
+      plot.append("g").attr("class", "gridline").call(d3.axisBottom(x).ticks(ticks).tickSize(ncat * rowH).tickFormat("")).call((a) => a.select(".domain").remove());
+      plot.append("g").attr("class", "axis").attr("transform", `translate(0,${ncat * rowH + 3})`)
+        .call(d3.axisBottom(x).ticks(ticks).tickFormat(d3.format(".0%")).tickSize(0).tickPadding(4)).call((a) => a.select(".domain").remove());
+
+      const rows = plot.selectAll("g.big-row").data(dim.cats.map((c, j) => ({ c, j }))).join("g").attr("class", "big-row")
+        .attr("transform", (d) => `translate(0,${d.j * rowH})`);
+      rows.append("rect").attr("class", "hit").attr("x", -labelW).attr("width", labelW + plotW + valueW).attr("height", rowH);
+      rows.append("text").attr("class", "big-cat").attr("x", -10).attr("y", rowH / 2 + 4).attr("text-anchor", "end").text((d) => d.c);
+      const top = (rowH - barH * shown.length) / 2;
+      rows.each(function (d) {
+        const r = d3.select(this);
+        shown.forEach((sb, si) => {
+          const v = sb.counts[k][d.j] / sb.n;
+          const y0 = top + si * barH;
+          r.append("rect").attr("class", sb.key === "nat" ? "bar-nat" : "big-bar").attr("x", 0).attr("y", y0 + 0.5)
+            .attr("height", Math.max(2, barH - 1.5)).attr("width", Math.max(v > 0 ? 1.5 : 0, x(Math.min(v, x.domain()[1]))))
+            .attr("rx", 1.5).attr("fill", sb.color);
+          if (barH >= 6) {
+            r.append("text").attr("class", "big-val").attr("x", x(Math.min(v, x.domain()[1])) + 4).attr("y", y0 + barH / 2 + Math.min(3.5, barH / 2.6))
+              .style("font-size", `${Math.max(8, Math.min(10.5, barH * 0.95))}px`)
+              .text(`${fmtPct(v)}${barH >= 12 ? ` (${fmt0(sb.counts[k][d.j])})` : ""}`);
+          }
+        });
+      });
+      rows.on("pointerenter pointermove", (ev, d) => showTip(tipHTML(dim, k, d.j, nat, subjects), ev)).on("pointerleave", hideTip);
     }
     return { layout, draw };
   })();
@@ -1221,8 +1247,6 @@
       .attr("title", function () { return this.dataset.expand === state.expanded ? "Collapse" : "Expand"; })
       .attr("aria-label", function () { return this.dataset.expand === state.expanded ? "Collapse" : "Expand"; })
       .text(function () { return this.dataset.expand === state.expanded ? "⤡" : "⤢"; });
-    if (state.expanded === "rank") state.rankTab = "rank"; // expanded V2 = ranking with the compared cantons in it
-    d3.select("#profile-analysis").property("hidden", state.expanded !== "profile");
     hideTip();
     rank.layout();
     profile.layout();

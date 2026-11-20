@@ -1,12 +1,15 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Where Did the Violence Concentrate?</title>
-  <meta name="description" content="Coordinated views for exploring intentional homicides in Ecuador by canton, 2014–2026.">
+  <meta name="description"
+    content="Coordinated views for exploring intentional homicides in Ecuador by canton, 2014–2026.">
   <link rel="stylesheet" href="css/styles.css">
 </head>
+
 <body>
   <header class="topbar">
     <div class="brand">
@@ -35,9 +38,12 @@
     <div class="search">
       <label for="canton-search" class="kpi-label">Find a canton</label>
       <div class="search-row">
-        <input id="canton-search" list="canton-list" type="search" placeholder="e.g. Durán, Quito…" autocomplete="off" spellcheck="false">
-        <button id="compare-toggle" class="btn btn-toggle" type="button" aria-pressed="false" title="Compare up to 5 cantons (shortcut: Shift+click a canton)">Compare</button>
-        <button id="clear-selection" class="btn btn-ghost" type="button" title="Clear selection (Esc)" disabled>Clear</button>
+        <input id="canton-search" list="canton-list" type="search" placeholder="e.g. Durán, Quito…" autocomplete="off"
+          spellcheck="false">
+        <button id="compare-toggle" class="btn btn-toggle" type="button" aria-pressed="false"
+          title="Compare up to 5 cantons (shortcut: Shift+click a canton)">Compare</button>
+        <button id="clear-selection" class="btn btn-ghost" type="button" title="Clear selection (Esc)"
+          disabled>Clear</button>
       </div>
       <datalist id="canton-list"></datalist>
     </div>
@@ -48,8 +54,10 @@
     <section class="panel panel-map" id="v1" aria-labelledby="v1-title">
       <div class="panel-head">
         <div>
-          <h2 id="v1-title"><span class="tag">V1</span>Where: <span id="v1-mode-title">homicide rate in the period</span></h2>
-          <p class="panel-sub" id="v1-sub">Click a canton to select it · scroll to zoom · faded = fewer than 20 victims (unreliable rate)</p>
+          <h2 id="v1-title"><span class="tag">V1</span>Where: <span id="v1-mode-title">homicide rate in the
+              period</span></h2>
+          <p class="panel-sub" id="v1-sub">Click a canton to select it · scroll to zoom · faded = fewer than 20 victims
+            (unreliable rate)</p>
         </div>
         <div class="controls">
           <div class="seg" role="radiogroup" aria-label="Map colour">
@@ -64,7 +72,8 @@
         <div class="map-zoom">
           <button type="button" class="btn btn-icon" data-zoom="in" title="Zoom in" aria-label="Zoom in">+</button>
           <button type="button" class="btn btn-icon" data-zoom="out" title="Zoom out" aria-label="Zoom out">−</button>
-          <button type="button" class="btn btn-icon" data-zoom="reset" title="Reset view" aria-label="Reset view">⟲</button>
+          <button type="button" class="btn btn-icon" data-zoom="reset" title="Reset view"
+            aria-label="Reset view">⟲</button>
         </div>
         <div class="legend" id="map-legend"></div>
       </div>
@@ -75,7 +84,8 @@
       <div class="panel-head">
         <div>
           <h2 id="v3-title"><span class="tag">V3</span>When: trajectories by group, national and selected canton</h2>
-          <p class="panel-sub">Drag to set the period for V1, V2 and V4 · rate per 100k, centred 3-month window, annualised</p>
+          <p class="panel-sub">Drag to set the period for V1, V2 and V4 · rate per 100k, centred 3-month window,
+            annualised</p>
         </div>
         <div class="controls">
           <div class="seg seg-small" role="group" aria-label="Period presets" id="presets"></div>
@@ -90,15 +100,18 @@
     <section class="panel panel-rank" id="v2" aria-labelledby="v2-title">
       <div class="panel-head">
         <div>
-          <h2 id="v2-title"><span class="tag">V2</span><span id="v2-title-text">Ranking: highest rates in the period</span></h2>
-          <p class="panel-sub" id="v2-sub">Only cantons with ≥ 20 victims · bar = rate, whisker = 95% CI · colour = trajectory group</p>
+          <h2 id="v2-title"><span class="tag">V2</span><span id="v2-title-text">Ranking: highest rates in the
+              period</span></h2>
+          <p class="panel-sub" id="v2-sub">Only cantons with ≥ 20 victims · bar = rate, whisker = 95% CI · colour =
+            trajectory group</p>
         </div>
         <div class="controls">
           <div class="seg seg-small" role="radiogroup" aria-label="Ranking or comparison" id="rank-tabs" hidden>
             <button type="button" role="radio" aria-checked="true" data-tab="rank">Ranking</button>
             <button type="button" role="radio" aria-checked="false" data-tab="compare">Comparison</button>
           </div>
-          <button type="button" class="btn btn-icon btn-expand" data-expand="rank" aria-pressed="false" title="Expand" aria-label="Expand">⤢</button>
+          <button type="button" class="btn btn-icon btn-expand" data-expand="rank" aria-pressed="false" title="Expand"
+            aria-label="Expand">⤢</button>
         </div>
       </div>
       <div class="panel-body">
@@ -111,21 +124,23 @@
       <div class="panel-head">
         <div>
           <h2 id="v4-title"><span class="tag">V4</span>What kind: victim profile in the period</h2>
-          <p class="panel-sub" id="v4-sub"><span class="key key-nat"></span>National <span class="key key-sel"></span>Selected canton · share of victims</p>
+          <p class="panel-sub" id="v4-sub"><span class="key key-nat"></span>National <span
+              class="key key-sel"></span>Selected canton · share of victims</p>
         </div>
         <div class="controls">
-          <button type="button" class="btn btn-icon btn-expand" data-expand="profile" aria-pressed="false" title="Expand" aria-label="Expand">⤢</button>
+          <button type="button" class="btn btn-icon btn-expand" data-expand="profile" aria-pressed="false"
+            title="Expand" aria-label="Expand">⤢</button>
         </div>
       </div>
       <div class="panel-body">
         <svg id="profile" role="img" aria-label="Victim profile: weapon, motive, sex and age"></svg>
-        <div class="profile-analysis" id="profile-analysis" aria-live="polite" hidden></div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <span>Sources: Ministerio del Interior, <em>Homicidios intencionales</em> (open data, victim records aggregated by canton and month) · INEC population projections rev. 2024 · geoBoundaries ECU ADM2.</span>
+    <span>Sources: Ministerio del Interior, <em>Homicidios intencionales</em> (open data, victim records aggregated by
+      canton and month) · INEC population projections rev. 2024 · geoBoundaries ECU ADM2.</span>
     <span id="footer-note"></span>
   </footer>
 
@@ -137,4 +152,5 @@
   <script src="data/app_data.js"></script>
   <script src="js/app.js"></script>
 </body>
+
 </html>
