@@ -1,0 +1,50 @@
+{
+  "colors": [
+    "#3b4cc0",
+    "#8c6d00",
+    "#882255",
+    "#00838f",
+    "#332288"
+  ],
+  "min_ciede2000": {
+    "normal": {
+      "value": 13.6,
+      "pair": [
+        "#3b4cc0",
+        "#332288"
+      ]
+    },
+    "protanopia": {
+      "value": 11.8,
+      "pair": [
+        "#882255",
+        "#332288"
+      ]
+    },
+    "deuteranopia": {
+      "value": 11.9,
+      "pair": [
+        "#3b4cc0",
+        "#332288"
+      ]
+    },
+    "tritanopia": {
+      "value": 14.3,
+      "pair": [
+        "#3b4cc0",
+        "#332288"
+      ]
+    }
+  },
+  "contrast_vs_white": {
+    "#3b4cc0": 7.0,
+    "#8c6d00": 4.9,
+    "#882255": 8.7,
+    "#00838f": 4.5,
+    "#332288": 12.2
+  },
+  "checks": {
+    "all_pairs_ciede2000_at_least_10": true,
+    "all_contrast_at_least_4_5": true
+  }
+}

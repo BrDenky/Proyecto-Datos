@@ -1,7 +1,8 @@
 // Screenshots of the prototype for the paper + interaction timings.
 //   node tools/screenshots.mjs
 // Needs Microsoft Edge (or set BROWSER to a Chrome/Chromium executable).
-// Writes paper/figures/fig_app_default.png, fig_app_selection.png and data/qa/qa_performance.json.
+// Writes paper/figures/fig_app_default.png, fig_app_selection.png, fig_app_compare.png and
+// data/qa/qa_performance.json.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -59,7 +60,7 @@ for (let k = 0; k < 3; k++) {
   }
 }
 
-// --- figure 2: Durán selected, groups on the map, density layer, default period --
+// --- figure 2: Durán selected, groups on the map, event layer, default period ----
 await page.goto(APP, { waitUntil: "load" });
 await page.waitForSelector("#rank g.row");
 await page.evaluate(`(async () => {
@@ -67,10 +68,54 @@ await page.evaluate(`(async () => {
   el.value = "Durán"; el.dispatchEvent(new Event("input", { bubbles: true }));
   document.querySelector('.seg [data-mode="group"]').click();
   const d = document.getElementById("toggle-density"); d.checked = true; d.dispatchEvent(new Event("change"));
-  document.querySelector('[data-zoom="reset"]').click();
-  await new Promise((r) => setTimeout(r, 900));
+  await new Promise((r) => setTimeout(r, 1200));
 })()`);
 await page.screenshot({ path: path.join(FIG, "fig_app_selection.png") });
+
+// --- comparison mode: latency of adding a canton, then figure 3 -----------------
+// Four neighbouring cantons of the Guayaquil conurbation, default period, rate map, event layer off.
+const COMPARED = ["Guayaquil", "Durán", "Samborondón", "Daule"];
+await page.goto(APP, { waitUntil: "load" });
+await page.waitForSelector("#rank g.row");
+await page.click("#compare-toggle");
+const compareMs = [];
+for (const name of COMPARED) {
+  compareMs.push(await page.evaluate(`(async () => {
+    const el = document.getElementById("canton-search");
+    const t0 = performance.now();
+    el.value = ${JSON.stringify(name)};
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    await ${nextFrames};
+    return performance.now() - t0;
+  })()`));
+}
+await page.evaluate(`new Promise((r) => setTimeout(r, 1200))`);
+await page.screenshot({ path: path.join(FIG, "fig_app_compare.png") });
+const compareInsight = await page.$eval("#v2-sub", (e) => e.textContent.trim());
+
+// Heaviest state: event layer on and four compared cantons; the map redraws its dots on every period change
+await page.evaluate(`(() => { const d = document.getElementById("toggle-density"); d.checked = true; d.dispatchEvent(new Event("change")); })()`);
+const periodHeavyMs = [];
+for (let k = 0; k < 3; k++) {
+  for (const label of ["2014–19", "2020–22", "2023–25", "All"]) {
+    periodHeavyMs.push(await page.evaluate(`(async () => {
+      const b = [...document.querySelectorAll("#presets button")].find((x) => x.textContent === ${JSON.stringify(label)});
+      const t0 = performance.now(); b.click(); await ${nextFrames}; return performance.now() - t0;
+    })()`));
+  }
+}
+// Event layer on, no canton in focus: all dots of the period are drawn
+await page.click("#compare-toggle");
+await page.evaluate(`(() => { document.getElementById("clear-selection").click(); })()`);
+const periodDotsMs = [];
+for (let k = 0; k < 3; k++) {
+  for (const label of ["2014–19", "2020–22", "2023–25", "All"]) {
+    periodDotsMs.push(await page.evaluate(`(async () => {
+      const b = [...document.querySelectorAll("#presets button")].find((x) => x.textContent === ${JSON.stringify(label)});
+      const t0 = performance.now(); b.click(); await ${nextFrames}; return performance.now() - t0;
+    })()`));
+  }
+}
 
 const result = {
   browser: await browser.version(),
@@ -80,6 +125,15 @@ const result = {
   select_ms_max: Math.round(Math.max(...selectMs)),
   period_change_ms_median: Math.round(median(periodMs)),
   period_change_ms_max: Math.round(Math.max(...periodMs)),
+  compare_add_ms_median: Math.round(median(compareMs)),
+  compare_add_ms_max: Math.round(Math.max(...compareMs)),
+  period_change_event_layer_ms_median: Math.round(median(periodDotsMs)),
+  period_change_event_layer_ms_max: Math.round(Math.max(...periodDotsMs)),
+  period_change_event_layer_compare4_ms_median: Math.round(median(periodHeavyMs)),
+  period_change_event_layer_compare4_ms_max: Math.round(Math.max(...periodHeavyMs)),
+  data_kb: Math.round(fs.statSync(path.join(ROOT, "app", "data", "app_data.js")).size / 1024),
+  compare_figure_cantons: COMPARED,
+  compare_figure_insight: compareInsight,
   default_period_top3: top3,
   page_errors: errors,
 };

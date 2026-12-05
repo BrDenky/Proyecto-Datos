@@ -26,8 +26,10 @@
   const FADE = 0.32;
   const FOCUS_BG = "#e8e7e2"; // cantons outside the focus of a selection
   // Comparison: up to 5 cantons, each with a colour that stays with it while it is compared.
-  // Dark, saturated hues that stay legible over the orange choropleth and the grey trajectory lines.
-  const COMPARE_COLORS = ["#1f5fa8", "#7a3aa0", "#1b7f4a", "#c2185b", "#0f8a94"];
+  // Dark hues that stay legible over the orange choropleth and the grey trajectory lines, contrast >= 4.5:1
+  // on white, and stay distinguishable under protan-, deutan- and tritanopia (min. CIEDE2000 11.8 between any
+  // pair; checked with tools/check_palette.py). The first ones, used most often, are the most distinct.
+  const COMPARE_COLORS = ["#3b4cc0", "#8c6d00", "#882255", "#00838f", "#332288"];
   const MAX_COMPARE = COMPARE_COLORS.length;
 
   // ---------------------------------------------------------------- helpers

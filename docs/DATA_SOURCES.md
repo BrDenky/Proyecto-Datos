@@ -17,7 +17,14 @@ curl "https://www.datosabiertos.gob.ec/api/3/action/package_show?id=homicidios-i
 
 ## Privacy
 
-Victim-level rows are read in memory only. Published outputs (`data/processed/`, `app/data/`) contain only:
-counts by canton × month; profile counts by canton × month for each dimension separately (weapon, motive, sex, age,
-never cross-tabulated); and event density in ~5.5 km cells with at least 5 victims over the whole period.
+Victim-level rows are read in memory only and raw files stay in `data/raw/`. Published outputs contain:
+
+- `data/processed/`: counts by canton × month; profile counts by canton × month for each dimension separately
+  (weapon, motive, sex, age, never cross-tabulated); event density in ~5.5 km cells with at least 5 victims over
+  the whole period; label anchors only for cantons with ≥ 20 geolocated events.
+- `app/data/app_data.js`: the same canton × month and profile aggregates, plus the map's event layer: for each
+  geolocated victim, its recorded coordinates (rounded to 1e-4°, ~11 m), month and canton, and **no other
+  attribute**, so a point cannot be linked to weapon, motive, sex or age. Points outside the simplified polygon
+  of their canton are moved just inside it (see `qa_app_data.json`).
+
 Ethnicity, education and occupation are not used.
