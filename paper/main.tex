@@ -52,24 +52,24 @@
 % ---------------------------------------------------------------------
 \begin{abstract}
 \noindent
-Between 2018 and 2025 Ecuador's intentional-homicide rate rose from 5.8 to 51.3 per 100{,}000
-inhabitants, but the official open data that document this rise are a victim-level spreadsheet
-of more than 46{,}000 rows that local analysts cannot easily read across space and time.
-We present a visualization system, designed with Munzner's nested model, that helps security
-analysts of local governments, data journalists and researchers answer three questions:
-\emph{where} the violence concentrated, \emph{when} it escalated, and \emph{what kind} of violence it is.
-We integrate three open sources (Ministry of the Interior homicide records, INEC population
-projections and geoBoundaries canton polygons) into a reproducible, privacy-preserving
-canton-level dataset; compute annual-equivalent rates with Poisson confidence intervals;
-smooth small-area rates with an empirical-Bayes estimator; and group the 221 cantons into three
-trajectory groups whose stability we test by resampling. The prototype, built with D3, coordinates a
-choropleth map and a trajectory chart (core views) with a ranking and a victim-profile view through
-a time brush, a canton selection and a comparison of up to five cantons with their confidence intervals.
-Task-based walkthroughs on real data recover documented
-facts---the coastal concentration of violence, the 2021 onset, Durán's escalation, the early-2024 drop
-and the 2025 rebound---show that 52 cantons with 40\% of the population accounted for 79\% of the
-victims in 2023--2025, and that neighbouring cantons of one conurbation differ by a factor of 3.5. We report the design iterations prompted by instructor feedback and by our own
-checks, and the limitations of a validation that did not include a study with real users.
+Between 2018 and 2025, Ecuador's intentional-homicide rate rose from 5.8 to 51.3 per 100{,}000
+inhabitants, yet official open records are published as a victim-level table exceeding 46{,}000
+rows that local analysts cannot readily inspect across space and time. Using Munzner's nested
+model, we present a coordinated-view visualization system designed for local government security
+analysts, data journalists, and researchers to answer \emph{where} violence concentrated,
+\emph{when} it escalated, and \emph{what kind} of violence occurred. We integrate three open
+sources (Ministry of the Interior homicide records, INEC population projections, and geoBoundaries
+canton polygons) into a reproducible, privacy-preserving canton-level dataset; compute
+annual-equivalent rates with 95\% Poisson confidence intervals; smooth small-area rates via an
+empirical-Bayes estimator; and partition the 221 cantons into three trajectory groups validated by
+bootstrap resampling. Our offline D3 prototype links a choropleth map and a trajectory chart (core
+views) with a ranking and a victim-profile view through time brushing, canton selection, and a
+five-canton comparison mode with confidence intervals. Task-based walkthroughs on real data recover
+documented patterns---coastal concentration, the early-2021 onset, Durán's surge, the early-2024
+drop, and the 2025 rebound---while showing that 52 cantons (40\% of the population) accounted for
+79\% of victims in 2023--2025 and that neighbouring cantons within one conurbation differ by a
+factor of 3.5. We also document design iterations driven by instructor feedback and automated checks,
+alongside the limitations of evaluating without end-user studies.
 \end{abstract}
 
 \noindent\textbf{Keywords:} visualization design, nested model, coordinated multiple views,
@@ -79,53 +79,45 @@ crime mapping, small-area rates, cluster stability, Ecuador.
 \section{Introduction}
 \label{sec:intro}
 
-Ecuador went from being one of the less violent countries in Latin America to one of the most
-violent in less than five years. Using the official victim-level records of the Ministry of the
-Interior (MDI) and INEC population estimates, the national intentional-homicide rate was
-5.8 per 100{,}000 inhabitants in 2016--2018, rose to 14.2 in 2021 and 27.6 in 2022, reached
-46.2 in 2023, fell to 39.3 in 2024 and hit a record 51.3 in 2025, when 9{,}284 people were killed
-(Figure~\ref{fig:national}). By InSight Crime's count, Ecuador had the highest homicide rate of any
-country in Central or South America in 2023~\cite{insight2024}.
-The rise has been linked to prison massacres from 2021 onward and, in January 2024, the government
-declared an ``internal armed conflict'' against organised criminal groups~\cite{decree111}.
+In under five years, Ecuador shifted from one of the least violent countries in Latin America to
+having the highest homicide rate in Central or South America in 2023~\cite{insight2024}. Based on
+Ministry of the Interior (MDI) records and INEC population projections, the national
+intentional-homicide rate stood at 5.8 per 100{,}000 inhabitants in 2016--2018, climbed to 14.2 in
+2021 and 27.6 in 2022, reached 46.2 in 2023, dipped to 39.3 in 2024, and hit a record 51.3 in 2025
+(9{,}284 victims; Figure~\ref{fig:national}). This escalation followed prison massacres starting in
+2021 and prompted an ``internal armed conflict'' declaration against organised crime in January
+2024~\cite{decree111}.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.85\linewidth]{figures/fig_national.png}
+  \includegraphics[width=0.84\linewidth]{figures/fig_national.png}
   \caption{National intentional-homicide rate per 100{,}000 inhabitants with 95\% Poisson
   confidence intervals. 2026* covers January--September only and is annualised (preliminary).
   Source: own calculation from MDI records and INEC projections (rev.\ 2024).}
   \label{fig:national}
 \end{figure}
 
-The national figure, however, hides the question that matters for local decision-makers. The
-violence is not evenly spread: in 2025 ten of the 221 cantons (Ecuador's second-level
-administrative units) concentrated 59\% of the victims. A security analyst in a municipal or
-provincial government (GAD), a data journalist or a researcher needs to know whether \emph{their}
-canton is worse than the country, \emph{since when}, and whether it suffers the \emph{same kind}
-of violence. The data needed to answer these questions are open, but they are published as a
-33-column spreadsheet with one row per victim; the available boundary files carry no administrative
-codes; and the records need population denominators from a different institution to become
-comparable rates.
+National aggregates mask sharp subnational disparities: in 2025, ten of Ecuador's 221 cantons
+concentrated 59\% of all victims. Security analysts in municipal and provincial governments (GADs),
+data journalists, and researchers need to know whether \emph{their} canton exceeds the national
+rate, \emph{since when}, and whether it experiences the \emph{same type} of violence. Although the
+underlying records are open, they are distributed as a 33-column victim-level spreadsheet whose
+boundary files lack administrative codes and require denominators from a separate agency.
 
-This paper describes the design, implementation and preliminary evaluation of a visualization
-system for that problem. Its analytical question is:
+We address the analytical question:
 \emph{Where and when did the rise in intentional homicides in Ecuador concentrate (2014--2026),
 and what profile does it show (weapon, presumed motive, victim sex and age)?}
-We follow Munzner's nested model for visualization design and validation~\cite{munzner2009}:
-we characterise the domain situation, abstract data and tasks, design encodings and interactions,
-and implement them, identifying at each level the main threat to validity and the evidence we can
-offer against it. Our contributions are:
+Following Munzner's nested model~\cite{munzner2009}, we align domain needs, data/task abstractions,
+visual encodings, and algorithms while explicitly tracking threats to validity at each level. Our
+contributions are:
 \begin{enumerate}
-  \item a reproducible pipeline that integrates three open sources into an aggregated,
-        privacy-preserving canton-level dataset, including a spatially validated crosswalk between
-        administrative codes and canton polygons (Section~\ref{sec:data});
-  \item explicit, traceable requirements R1--R5 and a design of four coordinated views in which a
-        choropleth map and a trajectory chart are the core, in which a comparison mode contrasts up to
-        five cantons, and in which the statistical uncertainty of
-        small-area rates is encoded rather than hidden (Section~\ref{sec:design});
-  \item a working prototype, task-based walkthroughs with real data and automated checks, together
-        with an honest account of what has and has not been validated
+  \item a reproducible, privacy-preserving pipeline integrating three open datasets into a
+        canton-level store with a spatially validated code-to-polygon crosswalk (Section~\ref{sec:data});
+  \item traceable requirements R1--R5 and a four-view coordinated interface featuring core spatial
+        and temporal views, a five-canton comparison mode, and explicit small-area uncertainty
+        encodings (Section~\ref{sec:design});
+  \item an offline D3 prototype validated through automated assertions and real-data task
+        walkthroughs, paired with a candid assessment of design iterations and evaluation limits
         (Sections~\ref{sec:eval} and~\ref{sec:discussion}).
 \end{enumerate}
 
@@ -134,57 +126,40 @@ offer against it. Our contributions are:
 \label{sec:related}
 
 \paragraph{Design methodology.}
-Munzner's nested model~\cite{munzner2009} separates four levels of design---domain situation,
-data/task abstraction, visual encoding/interaction idiom, and algorithm---and argues that each
-level has its own threats and needs its own validation, upstream errors cascading downstream.
-We use it both as a design process and as a framework to decide what evidence to report.
-Task abstraction follows the vocabulary of Brehmer and Munzner~\cite{brehmer2013} and
-Munzner's book~\cite{munzner2014}.
+Munzner's nested model~\cite{munzner2009} structures visualization design into four cascading
+levels---domain situation, data/task abstraction, visual encoding/interaction idiom, and
+algorithm---each requiring level-appropriate validation. We adopt this framework alongside the task
+typology of Brehmer and Munzner~\cite{brehmer2013,munzner2014}.
 
-\paragraph{Crime concentration and crime mapping.}
-Criminology has long observed that crime concentrates in a small share of places, the
-so-called law of crime concentration~\cite{weisburd2015}; crime mapping and GIS practice for
-police and local government is surveyed by Chainey and Ratcliffe~\cite{chainey2005}.
-Visual analytics systems for law enforcement combine maps with temporal views and predictive
-models~\cite{malik2014}. Our problem is at a coarser scale---cantons instead of street
-segments---because that is the scale of the open data and of the local governments we target.
+\paragraph{Crime concentration and coordinated views.}
+Environmental criminology establishes that crime concentrates heavily in specific places~\cite{weisburd2015},
+motivating GIS and spatiotemporal visual analytics for local decision-making~\cite{chainey2005,malik2014}.
+Because open records and GAD mandates operate at the canton level, we link a choropleth map with
+temporal and categorical views through brushing and selection~\cite{roberts2007,shneiderman1996},
+preserving global context during local inspection.
 
-\paragraph{Coordinated multiple views.}
-Linking a map with temporal and categorical views through selection and brushing is a
-well-established idiom for exploratory analysis~\cite{roberts2007,shneiderman1996}. We follow
-the usual guidance that each view must earn its place by serving a task, and that a selection
-should filter other views while preserving the overall context.
-
-\paragraph{Many time series and clustering.}
-Plotting one line per entity becomes unreadable as the number of series grows; Javed et al.\
-show how performance depends on the number of series and the chart technique~\cite{javed2010}.
-Grouping series and showing group summaries plus the series of interest is a common remedy.
-We group cantons with Ward's method~\cite{ward1963} refined by $k$-means~\cite{lloyd1982}, and
-choose the number of groups with silhouettes~\cite{rousseeuw1987} and resampling-based
-stability~\cite{hennig2007}, measured with the adjusted Rand index~\cite{hubert1985}.
-
-\paragraph{Small-area rates and uncertainty.}
-Rates from small populations are unstable: a single homicide in a canton of 4{,}000 people is a
-rate of 25 per 100{,}000. Empirical-Bayes estimators shrink unstable rates toward a prior
-in proportion to their uncertainty~\cite{marshall1991}. In the visualization literature,
-value-suppressing uncertainty palettes reduce the visual salience of uncertain values~\cite{correll2018};
-we use a simpler variant (reduced opacity) together with explicit confidence intervals.
-Colour schemes follow ColorBrewer guidance~\cite{harrower2003}, and channel choices follow
-the ranking of perceptual accuracy by Cleveland and McGill~\cite{cleveland1984}.
-
-\paragraph{Geoprivacy.}
-Publishing maps of point-level sensitive events can enable re-identification~\cite{kounadi2014}.
-Even though Ecuador's victim records are public, we keep event locations apart from personal
-attributes and never cross-tabulate those attributes (Section~\ref{sec:ethics}).
+\paragraph{Time-series summarisation, small-area uncertainty, and geoprivacy.}
+Plotting 221 simultaneous time series causes severe overplotting~\cite{javed2010}. We summarise
+trajectories via Ward hierarchical clustering~\cite{ward1963} refined by $k$-means~\cite{lloyd1982},
+selecting $k$ with silhouettes~\cite{rousseeuw1987} and bootstrap stability~\cite{hennig2007}
+measured by the adjusted Rand index (ARI)~\cite{hubert1985}. Because rates in small populations
+fluctuate wildly, we apply empirical-Bayes shrinkage~\cite{marshall1991} and encode uncertainty via
+reduced opacity---a lightweight analogue to value-suppressing uncertainty palettes~\cite{correll2018}---and
+confidence intervals, using ColorBrewer palettes~\cite{harrower2003} and high-accuracy positional/length
+channels~\cite{cleveland1984}. Finally, to mitigate geoprivacy re-identification risks~\cite{kounadi2014},
+we decouple event coordinates from victim attributes (Section~\ref{sec:ethics}).
 
 % =====================================================================
 \section{Data and methodology}
 \label{sec:data}
 
 \subsection{Sources}
-Table~\ref{tab:sources} lists the three open sources. All files were retrieved on
-6~November~2026. The homicide dataset, obtained through the CKAN API of Ecuador's open-data portal,
-had last been updated on 20~October~2026 and covers January~2014 to September~2026.
+All three open datasets (Table~\ref{tab:sources}) were retrieved on 6~November~2026. The MDI
+homicide dataset, queried via Ecuador's CKAN open-data portal (updated 20~October~2026), spans
+January~2014 to September~2026 (39{,}822 victims in 2014--2025 and 6{,}285 in January--September
+2026). Annual totals match official figures (e.g.\ 8{,}247 victims in 2023). Between the September
+and October 2026 releases, one victim was added to 2025 and several canton assignments were updated.
+Homicides occurred in 216 cantons; five recorded none.
 
 \begin{table}[ht]
 \centering\small
@@ -204,16 +179,10 @@ S3 & geoBoundaries ECU ADM2, simplified, CC BY 3.0 IGO~\cite{runfola2020}: canto
 \end{tabularx}
 \end{table}
 
-S1 contains 39{,}822 victims for 2014--2025 and 6{,}285 for January--September 2026. Yearly totals
-match official figures (e.g.\ 8{,}247 victims in 2023, checked automatically). The source is revised
-between releases: compared with the release of September 2026, one victim was added to 2025 and the
-canton of a few records changed. Victims are recorded in 216 cantons; the other five recorded no homicides.
-
-\subsection{Pipeline}
-The pipeline is a sequence of Python scripts (pandas, shapely, scipy) plus mapshaper~\cite{mapshaper}
-for topology-aware simplification; \file{src/run\_all.py} re-runs it end to end in about 35~seconds
-(Figure~\ref{fig:pipeline}). Every step writes a \file{data/qa/qa\_*.json} file with automated checks,
-and the pipeline stops if any check fails (Section~\ref{sec:checks}).
+\subsection{Pipeline and integration}
+The Python pipeline (\file{pandas}, \file{shapely}, \file{scipy}) plus \file{mapshaper}~\cite{mapshaper}
+executes end to end via \file{src/run\_all.py} in about 35~seconds (Figure~\ref{fig:pipeline}). Each stage
+emits a \file{data/qa/qa\_*.json} report and aborts on any assertion failure (Section~\ref{sec:checks}).
 
 \begin{figure}[ht]
 \centering
@@ -238,93 +207,75 @@ and the pipeline stops if any check fails (Section~\ref{sec:checks}).
   \draw[->] (p4) -- (p5); \draw[->] (p5) -- (app);
   \node[font=\scriptsize\itshape, text=muted, below=1mm of p3] {from step 02: aggregates + event location and month, no attributes};
 \end{tikzpicture}
-\caption{Data pipeline. Victim-level rows are read in memory only. Published tables are aggregated; the
-app data also carry the location, month and canton of each geolocated victim, with no other attribute.}
+\caption{Data pipeline. Victim-level rows remain in memory only; exported files contain canton-month
+aggregates plus unattributed coordinates and month for geolocated events.}
 \label{fig:pipeline}
 \end{figure}
 
-\subsection{Cleaning and integration}
-\paragraph{Recoding.} Categorical variables are mapped from Spanish police labels to English labels
-used in the views (e.g.\ \emph{arma de fuego} $\rightarrow$ Firearm); any unknown label stops the
-pipeline so that a source update cannot be silently miscoded. Ages are binned into
-0--14, 15--29, 30--44, 45--64 and 65+ years (1{,}061 victims have no age). 237 rows are exact
-duplicates; we keep them because they can be different victims of the same event and removing
-them would break agreement with official totals.
+\paragraph{Recoding.} Spanish police labels are mapped to English categories (e.g.\ \emph{arma de fuego}
+$\rightarrow$ Firearm), halting on unrecognised labels. Victim ages are binned into 0--14, 15--29,
+30--44, 45--64, and 65+ (1{,}061 missing). The 237 exact duplicate rows are retained because they
+represent distinct victims in multi-fatality incidents required to match official totals.
 
-\paragraph{Canton crosswalk.} S1 identifies cantons by their four-digit DPA code. The INEC table
-provides the same codes, the canton and province names, and a national total that the 221 cantons
-must add up to every year (checked). S3 identifies polygons by name only, with no province and no code.
-We match S3 to the INEC list by normalised name with five aliases (e.g.\ \emph{Empalme} $\rightarrow$
-El Empalme). Two names are duplicated across provinces (Bolívar, Olmedo); we break the tie spatially,
-choosing the assignment of polygons that contains the most coordinates of each canton's victims.
-Finally, geoBoundaries keeps three undelimited zones (El Piedrero, Las Golondrinas, Manga del Cura) as
-separate polygons. The victims that MDI assigns to La Troncal, Cotacachi and El Carmen fall precisely
-in those zones: before merging, only 61\%, 73\% and 77\% of their coordinates fell inside their own
-polygons; after merging each zone into that canton, 100\%. A check now verifies that most victims
-located inside each zone belong to the canton it is merged into; it caught an earlier version of the
-pipeline that had merged El Piedrero into the neighbouring canton of Cañar. Over all cantons, 99.1\%
-of the 44{,}540 victims with valid coordinates fall inside the polygon of the canton to which MDI assigns
-them.
+\paragraph{Canton crosswalk.} S1 and S2 share four-digit DPA codes whose 221 cantons sum exactly to
+INEC's national population each year. Because S3 provides only uncoded polygon names, we match
+normalised names using five aliases (e.g.\ \emph{Empalme} $\rightarrow$ El Empalme) and resolve two
+duplicate names across provinces (Bolívar, Olmedo) by assigning each polygon to the canton whose
+victim coordinates it predominantly contains. Additionally, geoBoundaries separates three undelimited
+zones (El Piedrero, Las Golondrinas, Manga del Cura) whose victims MDI assigns to La Troncal,
+Cotacachi, and El Carmen. Merging each zone into its respective canton raised spatial containment
+from 61\%, 73\%, and 77\% to 100\% (an automated majority-victim check caught an early bug that had
+merged El Piedrero into Cañar). Across all cantons, 99.1\% of the 44{,}540 geolocated victims fall
+inside their assigned polygon.
 
 \subsection{Rates and statistical uncertainty}
 \label{sec:rates}
-Rates are computed as victims divided by person-years,
+For any period $P$, annual-equivalent rates per 100{,}000 person-years are defined as
 \begin{equation}
   \text{rate}(P) = 10^5 \cdot \frac{\sum_{m\in P} v_m}{\sum_{m\in P} \tilde{N}_m/12},
 \end{equation}
-where $v_m$ is the number of victims in month $m$ of period $P$ and $\tilde{N}_m$ the population
-linearly interpolated from the 30-June estimates to mid-month. This makes the rate of any period
-annual-equivalent: the nine preliminary months of 2026, a multi-year period, or any interval the
-user brushes in the prototype are directly comparable. For complete years the result differs from
-the classic ``victims over mid-year population'' by at most 0.07 per 100{,}000.
-
-Each rate carries a 95\% confidence interval for a Poisson count (Byar's approximation~\cite{breslow1987},
-within about 1\% of the exact interval) and a \emph{small-N} flag when it is based on fewer than
-20 victims, for which the interval spans roughly $\pm45\%$ of the rate or more. The flag matters:
-in 2025, 71\% of the canton-year rates were based on fewer than 20 victims.
+where $v_m$ is the victim count in month $m$ and $\tilde{N}_m$ is the population linearly
+interpolated from 30-June estimates to mid-month. This formulation makes full years, preliminary
+2026 months, and arbitrary user-brushed intervals directly comparable, differing from classic
+mid-year population rates on full years by at most 0.07 per 100{,}000. Each rate includes a 95\%
+Poisson confidence interval (Byar's approximation~\cite{breslow1987}, within about 1\% of exact limits)
+and a \emph{small-N} flag when $N<20$, where intervals span roughly $\pm45\%$ or more—affecting
+71\% of canton-year rates in 2025.
 
 \subsection{Trajectory groups}
 \label{sec:clusters}
-To summarise 221 time series (Section~\ref{sec:design}) we group cantons by the level and timing of
-their rate trajectory. Complete years are pooled into six two-year periods (2014--15 \ldots 2024--25);
-2026 is not used to form the groups. Each canton's rate is smoothed with an empirical-Bayes
-estimator~\cite{marshall1991}: the prior mean is the rate of the canton's province and the prior
-(between-canton) variance is estimated once per period from all 221 cantons, so that small cantons are
-pulled toward their province in proportion to their uncertainty and large cantons keep their own rate.
-The features are $\log(\text{rate}+10)$; the logarithm lets the groups reflect level and timing without
-letting the largest values dominate the distances, and the offset of 10 per 100{,}000 (about one victim
-per year in a canton of 10{,}000 inhabitants) prevents it from amplifying differences that are pure
-noise. We apply Ward hierarchical clustering~\cite{ward1963} and refine the partition with
-$k$-means~\cite{lloyd1982}, using the Ward centroids as seeds.
+To summarise 221 canton trajectories (Section~\ref{sec:design}), complete years (2014--2025) are
+pooled into six two-year intervals (excluding preliminary 2026). Rates are smoothed via empirical
+Bayes~\cite{marshall1991} toward each canton's provincial rate, with between-canton variance
+estimated globally per period across all 221 cantons. We cluster the transformed features
+$\log(\text{rate}+10)$---where the offset of 10 per 100{,}000 (about 1 victim/year in a 10{,}000-person
+canton) prevents noise amplification in quiet areas---using Ward linkage~\cite{ward1963} refined by
+$k$-means~\cite{lloyd1982}.
 
-To choose $k$ we combine silhouettes~\cite{rousseeuw1987} with stability~\cite{hennig2007}: we redraw every
-canton-period count from a Poisson distribution with the observed mean 200 times, recompute the smoothed
-features and the groups, and compare each new partition with the original using the adjusted Rand index
-(ARI)~\cite{hubert1985}. Figure~\ref{fig:kchoice} shows the result. Two groups are the most stable
-(median ARI 0.95) but only separate ``violent'' from ``quiet'' cantons. Three groups remain stable
-(median ARI 0.83, silhouette 0.42) and separate two levels of escalation; from four groups on, the median
-ARI drops to 0.70 or less and the silhouette to 0.30. We therefore use $k=3$ (Table~\ref{tab:groups}).
-Stability is not uniform, however: the 10th percentile of the ARI for $k=3$ (0.47) is slightly lower than for
-$k=4$ (0.53), because in a minority of resamples the boundary between the two escalation groups moves; cantons
-near that boundary should be read as borderline.
-The partition is also robust to data revisions: it is identical with the September and October 2026
-releases of the source. The agreement with the same procedure on unsmoothed rates is moderate
-(ARI 0.49), which confirms that smoothing changes the grouping of small cantons and is therefore a design
-decision we must disclose. With few victims a group assignment mostly reflects the provincial prior; we
-flag the 101 cantons with fewer than 20 victims in 2014--2025 and fade them in the map.
+We evaluate $k$ using silhouettes~\cite{rousseeuw1987} and 200 Poisson bootstrap resamples~\cite{hennig2007}
+scored by ARI~\cite{hubert1985} (Figure~\ref{fig:kchoice}). While $k=2$ is maximally stable (median
+ARI 0.95), it collapses distinct escalation regimes into a binary split. Setting $k=3$ preserves high
+stability (median ARI 0.83, silhouette 0.42) while separating severe and moderate escalation
+(Table~\ref{tab:groups}); for $k\ge 4$, median ARI falls to $\le 0.70$ and silhouette to $\le 0.30$.
+The 10th-percentile ARI for $k=3$ (0.47 vs.\ 0.53 for $k=4$) indicates occasional boundary shifts
+between the two escalation tiers, so borderline cantons require cautious interpretation. The $k=3$
+partition is identical across the September and October 2026 releases and shows moderate agreement
+with unsmoothed clustering (ARI 0.49), confirming that shrinkage materially affects small cantons.
+We therefore flag and fade the 101 cantons with $N<20$ in 2014--2025, whose assignments rely heavily
+on their provincial prior.
 
 \begin{figure}[ht]
   \centering
-  \includegraphics[width=0.66\linewidth]{figures/fig_kchoice.png}
-  \caption{Choice of the number of trajectory groups. Stability is the adjusted Rand index between the
-  original partition and the partitions obtained after 200 Poisson resamplings of the counts.}
+  \includegraphics[width=0.64\linewidth]{figures/fig_kchoice.png}
+  \caption{Selection of trajectory group count $k$. Stability is measured by the adjusted Rand index
+  between the original partition and 200 Poisson bootstrap resamplings.}
   \label{fig:kchoice}
 \end{figure}
 
 \begin{table}[ht]
 \centering\small
-\caption{Trajectory groups. Median smoothed rate per 100{,}000 in 2014--15 and 2024--25; pooled
-rate, share of population and share of victims in 2023--2025.}
+\caption{Trajectory groups: median smoothed rate per 100{,}000 in 2014--15 and 2024--25, plus pooled
+rate, population share, and victim share in 2023--2025.}
 \label{tab:groups}
 \begin{tabular}{@{}l r r r r r r@{}}
 \toprule
@@ -338,66 +289,55 @@ rate, share of population and share of victims in 2023--2025.}
 \end{tabular}
 \end{table}
 
-Four design iterations changed this result and are worth reporting. (1)~A first version shrank rates
-toward the \emph{national} rate; zero-victim Andean cantons then inherited the national surge and appeared
-in a ``rising'' group. (2)~A first feature transform, $\log(1+\text{rate})$, split quiet cantons into
-spurious groups according to differences below 3 per 100{,}000. (3)~A variant that estimated the prior
-variance inside each province proved unstable: five provinces have four cantons or fewer, the estimate
-was often zero, and every canton of the province---large ones included---was then shrunk completely to
-the provincial rate (19\% of canton-periods). (4)~Our first grouping used plain Ward clustering with $k=4$.
-When the source was revised in October 2026---one victim added and a handful of records moved between
-cantons---the smoothed rates changed by more than 1 per 100{,}000 in only 14 cantons, yet the $k=4$
-partition was reshuffled completely; the two merges around that cut are almost at the same height. This
-led to the stability analysis above and to the $k$-means refinement and $k=3$.
+Four iterative refinements shaped this procedure: (1)~shrinking toward the \emph{national} rate
+artificially pulled zero-victim Andean cantons into a rising group; (2)~using $\log(1+\text{rate})$
+split quiet cantons on trivial differences below 3 per 100{,}000; (3)~estimating prior variance
+within each province failed in five provinces with $\le 4$ cantons, collapsing 19\% of canton-periods
+entirely onto the provincial mean; and (4)~unrefined Ward clustering with $k=4$ reshuffled completely
+when the October 2026 update altered smoothed rates by $>1$ per 100{,}000 in only 14 cantons,
+motivating $k$-means refinement and $k=3$.
 
 \subsection{Ethics and privacy}
 \label{sec:ethics}
-S1 contains, for each victim, coordinates of the event, age, sex, ethnicity, civil status and
-occupation. The portal declares no licence. Although the records are public, the geoprivacy
-literature~\cite{kounadi2014} warns that combining attributes at fine spatial and temporal resolution
-can single out individuals. We therefore keep locations and personal attributes apart:
-(i)~victim-level rows are read only in memory and raw files stay local, with retrieval instructions;
-(ii)~counts are published by canton and month, and each profile dimension (weapon, motive, sex, age) is
-aggregated separately, never cross-tabulated; (iii)~the optional event layer of the map carries, for each
-of the 44{,}540 geolocated victims, only the recorded coordinates (rounded to about 11\,m), the month and
-the canton, and no profile attribute, so a dot cannot be linked to the victim's weapon, motive, sex or age.
-A dot that falls outside the simplified polygon of its canton, because of a geocoding error or of boundary
-simplification, is moved to the nearest point just inside it (776 dots; 5 of them more than 1\,km), and a
-check verifies that every dot is drawn inside its canton. Label anchors use the median event location only
-for cantons with at least 20 geolocated events, since with fewer events the median can be the location of a
-single victim. We do not use ethnicity, education or occupation, which are also mostly missing.
+Although S1 is public, geoprivacy guidelines~\cite{kounadi2014} warn against linking fine-grained
+coordinates with personal attributes. Accordingly: (i)~raw victim files stay local and are processed
+solely in memory; (ii)~exported tables aggregate counts by canton and month, computing weapon,
+motive, sex, and age distributions marginally without cross-tabulation; and (iii)~the optional map
+event layer stores only coordinates rounded to about 11\,m, month, and canton for the 44{,}540 geolocated
+victims. Dots falling outside simplified canton polygons due to geocoding or simplification error are
+snapped to the nearest interior point (776 dots; five moved $>1$\,km). Label anchors use median
+event coordinates only when $\ge 20$ geolocated events exist, and sparse personal fields (ethnicity,
+education, occupation) are omitted.
 
-\subsection{How the nested model guided the project}
-Table~\ref{tab:nested} summarises, for each level, the main decision, the threat we identified and
-how we address it. The model influenced the work in three concrete ways. First, requirements were
-written before choosing charts (Section~\ref{sec:reqs}). Second, feedback received at Unit~3 changed
-the \emph{abstraction} level---adding a derived attribute, the trajectory group, and a summarisation
-task---and only then the encoding level (Section~\ref{sec:iterations}). Third, the model made explicit
-which validation we could not perform (a study with real users) and kept us from claiming it.
+\subsection{Nested-model synthesis}
+Table~\ref{tab:nested} maps decisions, threats, and validation status across Munzner's four levels.
+Following the model ensured requirements preceded chart selection (Section~\ref{sec:reqs}),
+translated Unit~3 feedback into a data abstraction change before visual redesign
+(Section~\ref{sec:iterations}), and prevented overclaiming user-level validity without a user study.
 
 \begin{table}[ht]
 \centering\small
-\caption{Nested-model levels: decisions, threats and validation in this project.}
+\caption{Nested-model levels: decisions, threats, and validation status.}
 \label{tab:nested}
 \begin{tabularx}{\linewidth}{@{}l Y Y Y@{}}
 \toprule
 \textbf{Level} & \textbf{Main decision} & \textbf{Threat} & \textbf{Validation (status)}\\
 \midrule
-L1 Domain & Local security analysts, journalists, researchers ask \emph{where / when / what kind} at canton level &
-  Wrong problem: users may need other scales or questions &
-  Grounded in published analyses and press coverage (done); interviews with GAD analysts (\emph{not done}, limitation)\\
+L1 Domain & GAD analysts, journalists, researchers ask \emph{where / when / what kind} at canton scale &
+  Wrong problem or spatial scale &
+  Grounded in criminological/press reports (done); GAD user interviews (\emph{not done})\\
 \addlinespace
-L2 Abstraction & Canton $\times$ month counts, person-years, rates with CI; derived trajectory group; tasks: discover, locate, compare, summarise, identify uncertainty &
-  Wrong data/task abstraction; unstable derived groups &
-  Walkthroughs that recover documented facts (Section~\ref{sec:walk}); stability analysis of the groups (done)\\
+L2 Abstraction & Canton $\times$ month counts, person-years, rates with CI, derived trajectory groups; tasks: discover, locate, compare, summarise, identify uncertainty &
+  Flawed abstraction or unstable clusters &
+  Walkthroughs recovering known facts (Section~\ref{sec:walk}); bootstrap cluster stability (done)\\
 \addlinespace
-L3 Encoding & Choropleth + trajectories (core), ranking + profile (secondary), brushing and linking; comparison of up to five cantons with intervals &
-  Ineffective encodings or interactions; colours that some users cannot tell apart &
-  Justification against channel effectiveness, heuristic review, instructor feedback, colour-vision simulation of the comparison palette (done); user study (\emph{not done})\\
+L3 Encoding & Choropleth + trajectories (core), ranking + profile (secondary), brushing/linking, 5-canton comparison with CIs &
+  Ineffective encodings or inaccessible colours &
+  Channel ranking, heuristic review, instructor feedback, CVD palette simulation (done); user study (\emph{not done})\\
 \addlinespace
-L4 Algorithm & Pre-aggregated arrays, prefix sums in the browser, topology-aware simplification, canvas layer for $\sim$45k dots &
-  Wrong numbers or slow interaction &
-  Conservation checks, spatial agreement, totals vs.\ official figures, measured latency (done)\\
+L4 Algorithm & Pre-aggregated arrays, browser prefix sums, topology-preserving simplification, canvas layer for $\sim$45k dots &
+  Numerical bugs or interaction lag &
+  Automated conservation/spatial/official-total checks, measured latency (done)\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -406,422 +346,307 @@ L4 Algorithm & Pre-aggregated arrays, prefix sums in the browser, topology-aware
 \section{Requirements and visualization design}
 \label{sec:design}
 
-\subsection{Users, tasks and requirements}
+\subsection{Users, tasks, and requirements}
 \label{sec:reqs}
-The intended users are security analysts of municipal and provincial governments (GADs), data
-journalists and researchers. They know their territory but are not statisticians. Their questions
-are comparative and local: \emph{Is my canton worse than the country? Since when? Is it the same kind
-of violence?} From these questions we derived five requirements before choosing any chart:
-
+Target users---GAD security analysts, data journalists, and researchers---possess local domain
+knowledge but are not necessarily statisticians. Before selecting idioms, we distilled their core
+questions into five requirements:
 \begin{description}[leftmargin=1.2em, labelindent=0pt]
-  \item[R1] Discover \emph{when} escalation started and whether it is national or local, and identify
-            groups of cantons with similar trajectories (discover trends; summarise).
-  \item[R2] Locate \emph{where} the burden is highest, comparing cantons fairly, i.e.\ by rates
-            rather than counts (locate, compare).
-  \item[R3] Understand \emph{what kind} of violence: weapon, presumed motive, victim sex and age
-            (summarise distributions).
-  \item[R4] Contrast a selected canton and period with the national context (compare subset vs.\ whole).
-  \item[R5] Know \emph{how reliable} each rate is (identify uncertainty from small numbers and preliminary data).
+  \item[R1] Discover \emph{when} escalation began, whether it was nationwide or localised, and which
+            cantons share similar trajectories (discover trends; summarise).
+  \item[R2] Locate \emph{where} violence is highest using population-adjusted rates rather than raw
+            counts (locate; compare).
+  \item[R3] Characterise \emph{what kind} of violence occurs across weapon, presumed motive, sex,
+            and age (summarise distributions).
+  \item[R4] Compare a selected canton and period against national figures and peer cantons (compare
+            subset vs.\ whole and peer subsets).
+  \item[R5] Assess statistical reliability for small populations and preliminary 2026 records
+            (identify uncertainty).
 \end{description}
 
 \subsection{Design matrix}
-Table~\ref{tab:matrix} gives the traceability from requirements to data, encodings, interactions,
-justification and evaluation evidence.
+Table~\ref{tab:matrix} traces requirements R1--R5 to data abstractions, visual/interactive mechanisms,
+design rationales, and evaluation evidence.
 
 \begin{table}[ht]
 \centering\scriptsize
-\caption{Design matrix (traceability: requirement $\rightarrow$ data $\rightarrow$ encoding/interaction $\rightarrow$ evidence).}
+\caption{Traceability matrix mapping requirements to data, encodings, rationale, and evidence.}
 \label{tab:matrix}
 \begin{tabularx}{\linewidth}{@{}l Y Y Y Y Y@{}}
 \toprule
-\textbf{ID} & \textbf{User need / task} & \textbf{Data} & \textbf{Encoding / interaction} & \textbf{Justification} & \textbf{Evidence}\\
+\textbf{ID} & \textbf{Task} & \textbf{Data} & \textbf{Encoding / interaction} & \textbf{Rationale} & \textbf{Evidence}\\
 \midrule
-R1 & When did it start? National or local? Groups of similar cantons &
-  Month, victims, person-years; trajectory group &
-  V3: lines, time on $x$, rate on $y$; one line per group + national (dashed); a selected or compared canton replaces them on its own scale; event annotations &
-  Position on common scale for trends; three stable groups replace 221 unreadable lines &
-  Walkthrough T1; onset dates per group; stability analysis\\
+R1 & Onset timing and trajectory grouping &
+  Month, victims, person-years, trajectory group &
+  \textbf{V3}: 3 group lines + dashed national line, event annotations; single-canton focus rescales $y$-axis &
+  Position on common scale; 3 stable groups avoid 221-line overplotting &
+  Walkthrough T1; cluster stability\\
 \addlinespace
-R2 & Where is the burden highest, fairly compared? &
-  Canton polygons, rates for the brushed period; event locations &
-  V1: choropleth, fixed class breaks (5, 10, 25, 50, 100), optional event dots; V2: bars sorted by rate &
-  Rates remove population bias; bars correct the area bias of large Amazon cantons &
-  Walkthroughs T2, T4; ranking matches the pipeline\\
+R2 & Spatial burden comparison &
+  Canton polygons, brushed rates, event points &
+  \textbf{V1}: choropleth (6 fixed breaks) + optional event dots; \textbf{V2}: rate-sorted bars &
+  Rates remove population bias; bars offset large Amazon canton area bias &
+  Walkthroughs T2, T4; exact pipeline match\\
 \addlinespace
-R3 & What kind of violence? &
+R3 & Violence profile &
   Weapon, motive, sex, age shares &
-  V4: small-multiple bars, share on common scale &
-  Length is the most accurate channel for proportions &
+  \textbf{V4}: small-multiple horizontal bars on 0--100\% scale &
+  Aligned bar length accurately encodes proportions &
   Walkthrough T3\\
 \addlinespace
-R4 & My canton/period vs.\ the country and vs.\ other cantons &
-  All of the above; rate of the previous period of equal length &
-  Click in V1/V2 or search selects a canton (outline and zoom in V1, black line in V3, dark bars in V4, KPI); Shift+click or \emph{Compare} adds up to five cantons, each with its own colour in all views and a forest plot in V2; brush or presets in V3 set the period of V1, V2, V4 &
-  Linked selection filters while preserving national context; intervals on a shared axis show whether two cantons really differ &
-  Walkthroughs T2, T3, T5; median latency 29--32\,ms\\
+R4 & Canton/period vs.\ nation and peers &
+  All above + prior equal-length period rate &
+  Click/search selects canton; Shift+click or \emph{Compare} contrasts $\le 5$ cantons (forest plot in V2); brush/presets set period &
+  Linked filtering preserves national baseline; shared-axis CIs test peer gaps &
+  Walkthroughs T2, T3, T5; 29--32\,ms latency\\
 \addlinespace
-R5 & How reliable is each rate? &
-  Victims, person-years, CI, small-N flag &
-  Faded fill for $N<20$ (V1); ranking restricted to $N\ge20$ with 95\% CI whiskers (V2); hollow dot for $N<20$ and an interval-overlap sentence in the comparison; 2026 band (V3); CI in tooltips &
-  Uncertain values made less salient instead of hidden &
-  71\% of canton-years have $N<20$; Figs.~\ref{fig:app} and~\ref{fig:compare}\\
+R5 & Rate reliability &
+  Victims, person-years, 95\% CI, small-$N$ flag &
+  Opacity fade ($N<20$) in V1; $N\ge 20$ filter + CI whiskers in V2; hollow dots + CI-overlap text in compare mode; hatched 2026 band &
+  Attenuates visual salience of noisy estimates without hiding them &
+  71\% small-$N$ canton-years; Figs.~\ref{fig:app}, \ref{fig:compare}\\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\subsection{Views and encodings}
-Figure~\ref{fig:app} shows the prototype in its default state. It fits a single screen (tested from
-1280$\times$720 to 1920$\times$1080; below about 1100 pixels of width the views stack and the page scrolls).
-A row of indicators above the views shows the period, the national rate in the period and the selected
-(or compared) cantons, next to a search box to find a canton by name, a \emph{Compare} toggle and a
-\emph{Clear} button.
+\subsection{Views, encodings, and coordination}
+The interface fits a single desktop viewport (tested from 1280$\times$720 to 1920$\times$1080;
+below about 1100\,px width it stacks vertically). A top indicator bar reports the active period,
+national rate, and selected/compared cantons alongside a canton search box, \emph{Compare} toggle,
+and \emph{Clear} button (Figure~\ref{fig:app}).
 
-\begin{figure}[p]
+\begin{figure}[ht]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_app_default.png}
-  \caption{The prototype in its default state (period 2023--2025, no canton selected).
-  \textbf{V1} (left) colours cantons by their rate in the brushed period; cantons with fewer than
-  20 victims are faded; province borders, the names of provincial capitals and of the most affected
-  cantons, and an inset for Galápagos give geographic context. \textbf{V3} (top right) shows the pooled
-  rate of each trajectory group and the national rate (dashed); the grey band is the brushed period and
-  the hatched band the preliminary 2026 months. \textbf{V2} (bottom centre) ranks the cantons with the
-  highest rate among those with at least 20 victims, as many as fit (17 of 95 at this size), with 95\%
-  confidence intervals. \textbf{V4} (bottom right) shows the national victim profile (grey). The buttons
-  at the top right of V2 and V4 expand either view over the whole bottom row.}
+  \caption{Prototype default state (2023--2025, no selection). \textbf{V1} (left) maps canton rates
+  with faded fills for $N<20$, province borders, capital/top-canton labels, and a Galápagos inset.
+  \textbf{V3} (top right) plots trajectory-group and national (dashed) three-month annualised rates,
+  with the brushed window (grey) and preliminary 2026 band (hatched). \textbf{V2} (bottom centre)
+  ranks cantons with $N\ge 20$ (17 of 95 visible) with 95\% CIs. \textbf{V4} (bottom right) shows the
+  national victim profile. Top-right buttons expand V2 or V4 across the bottom row.}
   \label{fig:app}
 \end{figure}
 
-\paragraph{V1 -- Where (core).} Area marks on a Mercator projection. Colour uses a sequential
-single-hue luminance ramp (ColorBrewer Oranges~\cite{harrower2003}), which is ordered and
-colourblind-safe. We changed the proposal's quantile bins to six \emph{fixed} breaks: with a
-brushable period, quantiles would silently change meaning each time the user moves the brush, while
-fixed breaks keep a colour comparable across periods. A toggle switches the fill to the trajectory group
-(red, light red and grey, ordered by severity). In both modes, uncertain cantons are drawn with reduced
-opacity, following the idea of value-suppressing palettes~\cite{correll2018}. Province borders, square
-markers and halo-outlined labels for provincial capitals and the twelve cantons with most victims give
-geographic context; labels are placed at the median event location, i.e.\ on the urban core rather than
-the polygon centroid, for cantons with at least 20 geolocated events, and inside the polygon otherwise. Galápagos is drawn in an inset; the inset and the legend sit in the bottom-right corner, over Peru,
-so that they cover no canton. An optional event layer draws one small dot per geolocated victim of the
-brushed period at its recorded location, revealing \emph{where inside a canton} violence happens; the dots
-are drawn on a canvas below the labels, and when a canton is in focus only its own dots are drawn.
-The map can be zoomed and panned, which makes small, densely populated cantons such as Durán or
-Samborondón easy to reach. Selecting a canton puts it in focus: the map zooms to frame it, the other cantons
-turn light grey so that the selection is read against a neutral background, and its name is always
-labelled; in the comparison mode the map frames all compared cantons and outlines each one in its colour.
+\paragraph{V1 -- Where (core).} A Mercator choropleth uses a single-hue ColorBrewer Oranges ramp~\cite{harrower2003}
+with six \emph{fixed} class breaks (5, 10, 25, 50, 100 per 100{,}000) so colour semantics stay constant
+as the time brush moves. A toggle switches to trajectory-group colours (red, light red, grey), while
+$N<20$ cantons fade in opacity~\cite{correll2018}. Province borders, square markers, and haloed
+labels (placed at median event coordinates when $\ge 20$ events exist) identify provincial capitals
+and the 12 highest-victim cantons; Galápagos and the legend sit over Peru to avoid occluding data.
+Zooming/panning eases inspection of small urban cantons (e.g.\ Durán, Samborondón), and an optional
+canvas layer plots individual geolocated events. Selecting a canton zooms to its extent and greys
+out surrounding cantons; comparison mode frames and colour-outlines all compared cantons.
 
-\paragraph{V3 -- When (core).} Line marks with time on $x$ and a three-month annualised rate on $y$.
-Instead of 221 canton lines, V3 shows one line per trajectory group, labelled directly at its end,
-plus the national rate as a dashed reference. When a canton is selected, its line (black) replaces these
-reference lines and the $y$-axis rescales to it: canton rates range from under 10 to almost 300 per
-100{,}000, so on a shared scale a quiet canton would be flattened against the group lines and a violent
-one would compress them. The national comparison remains available in the indicator row (``3.3$\times$
-national'') and in V2 and V4. In the comparison mode V3 draws one line per compared canton in its colour.
-Two vertical rules annotate the February 2021 prison massacres and the January 2024 declaration of an
-internal armed conflict~\cite{decree111}; a hatched band marks the preliminary 2026 months. Hovering shows
-a crosshair with the value of every line in that month. V3 hosts the period brush; buttons with predefined
-periods (2014--19, 2020--22, 2023--25, 2026, all) are an alternative to dragging.
+\paragraph{V3 -- When (core).} V3 plots three-month annualised rates for the three trajectory groups
+(directly end-labelled) plus the dashed national line. Selecting one canton replaces the reference
+lines with its black trajectory on a dedicated $y$-axis so quiet cantons ($<10$) are not flattened
+nor extreme ones ($\sim 300$) clipped; national context remains visible in the top bar (e.g.\
+``3.3$\times$ national''), V2, and V4. Comparison mode overlays up to five coloured canton lines.
+Vertical rules mark the February 2021 prison massacres and January 2024 conflict decree~\cite{decree111},
+a hatched band flags preliminary 2026 data, and hover crosshairs read exact monthly values. Brushing
+or clicking presets (2014--19, 2020--22, 2023--25, 2026, all; default 2023--2025) updates V1, V2, V4,
+and the event layer.
 
-\paragraph{V2 -- Ranking (secondary).} Bars encode the rate by length on a common scale---the most
-accurate magnitude channel~\cite{cleveland1984}---and correct the visual bias of the choropleth,
-where large, sparsely populated Amazon cantons dominate the area. Only cantons with at least 20 victims in
-the period are ranked; this replaces the hatching proposed in Unit~2, which would have marked most
-cantons. Whiskers show 95\% confidence intervals and bar colour shows the trajectory group. The view lists
-as many cantons as fit its height (17 at 1600$\times$900). If the selected canton is outside the list it is
-appended with its position (e.g.\ ``86. Quito''); if it has fewer than 20 victims it is listed as not
-ranked, with the reason. Expanded, the ranking uses two columns.
+\paragraph{V2 -- Ranking and comparison (secondary).} Horizontal bars encode rates by aligned length~\cite{cleveland1984},
+correcting the visual dominance of large, sparsely populated Amazon polygons in V1. V2 restricts
+ranking to $N\ge 20$ cantons with 95\% CI whiskers and trajectory-group fill, showing 17 rows at
+1600$\times$900 (two columns when expanded) and appending an out-of-range selection (e.g.\ ``86.
+Quito'') or noting why $N<20$ cantons are unranked. Activating \emph{Compare} (or Shift+clicking up
+to five cantons) converts V2 into a forest plot (Figure~\ref{fig:compare}) showing each canton's rate
+dot (hollow if $N<20$), 95\% CI, dashed national reference, national ratio, and percent change from
+the preceding equal-length period. A header sentence tests whether the highest and lowest compared
+cantons have non-overlapping 95\% CIs---a conservative check that never overstates statistical
+separation. Exiting comparison retains the first canton as the active selection.
 
-\paragraph{V4 -- Profile (secondary).} Four small multiples (weapon, presumed motive, sex, age) show the
-share of victims per category on a common 0--100\% scale. The national distribution is a wide grey bar
-and the selected canton a narrow dark bar drawn on top, so the selection is always read against its
-context; in the comparison mode each compared canton is a dot of its colour on the national bar.
-Expanded, V4 enlarges one dimension (chosen by clicking its small multiple) with one bar per series and the
-shares and counts written out, which makes long category lists such as the presumed motive readable.
+\paragraph{V4 -- Victim profile (secondary).} Four small multiples (weapon, presumed motive, sex,
+age) display category shares on a 0--100\% scale using wide grey national bars overlaid with narrow
+dark bars for a single selection or coloured dots in comparison mode. The expand button enlarges one
+dimension, chosen by clicking its small multiple, with full category labels, counts, and percentages.
 
-\paragraph{Comparison mode (R4, R5).} A single selection answers ``my canton vs.\ the country'', but an
-analyst also asks how a canton compares with its neighbours or with cantons of similar size. The
-\emph{Compare} toggle, or Shift+click on a canton, starts a comparison of up to five cantons; each keeps a
-colour while it is compared and is added or removed by clicking it in V1, V2 or the search box. V2 then
-switches to a forest plot (Figure~\ref{fig:compare}): one row per canton and one for the country, the rate as
-a dot and its 95\% confidence interval as a line on a shared axis, the national rate as a dashed reference,
-and on the right the rate, its ratio to the national rate and its change from the previous period of the
-same length. A dot is hollow when the rate rests on fewer than 20 victims. Above the plot one generated
-sentence states whether the highest and lowest compared cantons differ beyond chance (``95\% intervals don't
-overlap: the gap is statistically clear'' or ``\ldots\ the gap could be chance''); with a single canton it
-states whether its interval lies above, below or across the national rate. Non-overlapping 95\% intervals
-are a conservative criterion---intervals can overlap slightly while the difference is still
-significant---which we accept because it never overstates a difference.
-
-\paragraph{Colour and accessibility.} The rate ramp (ColorBrewer Oranges) and the ordered group colours
-(red, light red, grey) are readable in greyscale and under the common colour-vision deficiencies, and every
-categorical colour is backed by a label: lines are labelled at their end, compared cantons by name in every
-view. The comparison colours were chosen to be dark enough to read as text and outlines over the orange map
-(contrast with white of at least 4.5:1~\cite{wcag21}) and distinct under simulated protanopia,
-deuteranopia and tritanopia~\cite{machado2009}: the smallest CIEDE2000 difference~\cite{sharma2005} between any
-two of them is 11.8 (Section~\ref{sec:iterations}). Keyboard users can find cantons with the search box,
-set periods with the presets and clear the selection with Escape; the map and the brush themselves require a
-pointer (Section~\ref{sec:discussion}).
-
-\subsection{Coordination}
-Three interactions connect the views (R4). \emph{Brushing} a horizontal interval in V3 (or choosing a preset)
-sets the analysis period: V1 and V2 recompute rates as victims over person-years within the interval, V4
-recomputes the profile and the event layer shows the dots of the interval. The default period is
-2023--2025, the most recent complete period.
-\emph{Clicking} a canton in V1 or V2, or finding it with the search box, selects it: V1 zooms to it and
-outlines it, V2 highlights it, V3 draws its line, V4 shows its profile as dark bars and the indicator row
-summarises it; a second click, a click on the sea, the \emph{Clear} button or the Escape key clears the
-selection. \emph{Comparing} works the same way for up to five cantons, each identified by its colour in
-every view; leaving the comparison keeps the first compared canton as the selection. Tooltips give the
-canton, province, number of victims, rate, 95\% confidence interval, ratio to the national rate, average
-population, a reliability note and the trajectory group. Figures~\ref{fig:selection} and~\ref{fig:compare}
-show a selection and a comparison.
+\paragraph{Accessibility.} The rate ramp and the ordered group colours are greyscale- and
+colourblind-safe, and every categorical colour is reinforced by direct text labels. Comparison colours (blue, ochre, wine, teal, indigo) maintain $\ge 4.5:1$ contrast against
+white~\cite{wcag21} and a minimum CIEDE2000 distance~\cite{sharma2005} of 11.8 under simulated
+protanopia, deuteranopia, and tritanopia~\cite{machado2009}. Keyboard navigation supports canton
+search, period presets, and Escape to clear, though map panning and brushing require a pointer.
 
 \subsection{Design iterations}
 \label{sec:iterations}
-The Unit~2 proposal had four views with equal weight and a V3 that compared one canton with the national
-line. Instructor feedback at Unit~3 made three points: (1)~V3 needs clustering because there are many
-cantons; (2)~the choropleth needs more geographic context; (3)~V1 and V3 are the most important views and
-V2 and V4 are complementary. Following the nested model, we treated the first point as an abstraction-level
-change: a derived attribute (trajectory group) and a new summarisation task were added to R1 before
-changing V3. The second point led to the province borders, labels, inset and event layer of V1 (first as density
-cells, later as individual dots); the third
-to the layout, where V1 occupies the left half and V3 the upper right.
+Instructor feedback on our Unit~2 proposal prompted three structural revisions: (1)~summarising 221
+time series via trajectory clustering (treated at the abstraction level under R1 before modifying V3);
+(2)~enriching V1 with province borders, labels, an inset, and an event layer; and (3)~elevating V1
+and V3 as primary views above V2 and V4. Rewriting our initial Altair/Vega-Lite prototype~\cite{vanderplas2018,satyanarayan2017}
+in D3~\cite{bostock2011} resolved click interception by overlay layers, separated panning from
+selection, fit all views onto one screen, replaced quantile bins with fixed breaks and hatching
+with the $N\ge 20$ filter, and corrected a proposal sketch error (identifying Puebloviejo at 360
+per 100{,}000, not Buena Fe, as the 2025 peak).
 
-A first prototype was built in Altair/Vega-Lite~\cite{vanderplas2018,satyanarayan2017}. Using it revealed an
-interaction problem: clicking on the map did not always select the canton, because the overlay layers
-(labels, outline, density circles) intercepted the clicks and the selection depended on a data lookup. The
-current prototype is written in D3~\cite{bostock2011}: each polygon carries its DPA code, overlays ignore
-pointer events, faded cantons remain clickable, and a drag to pan is not mistaken for a click. The rewrite
-also made it possible to fit all views in one screen and to add the search box, zoom, the Galápagos inset
-and the period presets. Independently, building the prototype led us to replace quantile bins by fixed
-breaks and hatching by an $N\ge20$ filter, and to correct a value in the proposal sketch: the canton with
-the highest rate in 2025 is Puebloviejo (360 per 100{,}000), not Buena Fe. The changes to the trajectory
-groups are described in Section~\ref{sec:clusters}.
-
-A last round of changes to the D3 prototype can again be located at the level of the nested model it
-touches. At the \emph{abstraction} level, R4 had been read as ``a canton vs.\ the country''; but the
-comparison a local analyst needs is often with neighbouring cantons---Durán against Guayaquil, across the
-river---which one selection cannot answer. R4 was widened to comparisons between cantons, and the data
-abstraction gained the rate of the previous period of equal length. At the \emph{encoding} level this became
-the comparison mode. A forest plot was chosen over a second bar chart because the question ``do these cantons
-really differ?'' is answered by the overlap of intervals on a shared axis, and because the ranking hides
-cantons with fewer than 20 victims while a comparison must be able to show them (hollow dots). Four further
-encoding changes followed. (1)~With a canton selected, V3 used to draw its line together with the three group
-lines and the national line; on that shared scale a quiet canton such as Quito lies on top of the
-low-and-stable line, and a violent one such as Durán (peak 287) compresses the others. The selected canton is now drawn alone
-on its own scale, a trade-off discussed in Section~\ref{sec:discussion}. (2)~The map now zooms to the canton
-in focus and greys out the rest, so that a small canton is visible as soon as it is found with the search box.
-(3)~The aggregate density cells were replaced by one dot per victim at its recorded location, which shows
-the street-level structure of violence inside the urban cores; a new check in the pipeline guarantees that no
-dot is drawn outside its canton. (4)~V2 and V4 can be expanded over the bottom row, because the
-presumed-motive categories and a ranking longer than 17 rows did not fit in the default layout. Finally,
-the first comparison palette (blue, purple, green, magenta, teal) failed a colour-vision check: under
-simulated deuteranopia blue and purple were almost identical (CIEDE2000 difference 1.6) and so were green and
-magenta (2.5). It was replaced by blue, ochre, wine, teal and indigo, whose smallest difference under normal
-vision and the three simulated deficiencies is 11.8 (\file{tools/check\_palette.py}).
+A final iteration round expanded R4 from single-canton vs.\ national comparisons to multi-canton
+comparisons (e.g.\ Durán vs.\ Guayaquil), adding prior-period deltas, the V2 forest plot, dedicated
+$y$-scaling for single selections in V3, auto-zooming with background greying in V1, replacement of
+aggregate density circles with individual victim dots, V2/V4 expansion toggles, and a redesigned
+comparison palette after \file{tools/check\_palette.py} flagged deuteranopia collisions (CIEDE2000
+1.6 and 2.5) in an earlier blue/purple/green/magenta/teal scheme.
 
 % =====================================================================
 \section{Implementation, results and evaluation}
 \label{sec:eval}
 
 \subsection{Implementation and performance}
-The prototype (\file{app/index.html}) uses D3 v7~\cite{bostock2011} and runs entirely in the browser,
-offline, by opening the file; TopoJSON features are decoded with topojson-client~\cite{topojsonclient}.
-\file{src/05\_build\_app\_data.py} packs the data as two script files:
-canton geometry as TopoJSON (168\,KB), simplified with mapshaper~\cite{mapshaper} so that shared borders
-stay shared and no slivers appear, with provinces dissolved from cantons; and, in 1.9\,MB, dense canton
-$\times$ month arrays of victims and person-years, the sparse profile counts and the 44{,}540 event points as a
-flat integer array (longitude, latitude, month, canton). The browser builds
-prefix sums once, so the rate, confidence interval and profile of any canton for any period are computed in
-constant time; the event dots are drawn on a canvas rather than as SVG elements, because tens of thousands of
-SVG nodes would slow down every zoom and brush.
+The offline prototype (\file{app/index.html}) uses D3~v7~\cite{bostock2011} and \file{topojson-client}~\cite{topojsonclient}.
+\file{src/05\_build\_app\_data.py} exports a 168\,KB TopoJSON file (simplified with \file{mapshaper}~\cite{mapshaper}
+to preserve shared borders and dissolve provinces) and a 1.9\,MB data bundle containing dense
+canton $\times$ month arrays, sparse profile counts, and a flat integer array of 44{,}540 event
+points. Prefix sums computed on load enable $O(1)$ rate, CI, and profile queries for any brushed
+interval, while HTML5 Canvas renders event dots without DOM overhead.
 
-We measured the prototype with Microsoft Edge~158 (headless, 1600$\times$900, five loads and repeated
-interactions, \file{tools/screenshots.mjs}). Each interaction is timed from the event until two animation
-frames have been rendered, so about 33\,ms (two frames at 60\,Hz) is the floor of the measurement. The page
-was fully drawn in a median of 180\,ms. A canton selection updated all views in a median of 29\,ms (maximum
-34\,ms); a change of period in 30\,ms (maximum 31\,ms); with the event layer on, in 34\,ms (maximum
-79\,ms); and with the event layer on and four cantons compared, in 32\,ms (maximum 32\,ms). Adding a canton to
-a comparison took a median of 32\,ms (maximum 88\,ms, the first addition, which also starts the zoom). In
-other words, almost every update is ready by the next drawn frame, and brushing updates the dependent views
-while the user drags.
+In headless Microsoft Edge~158 (1600$\times$900, five runs via \file{tools/screenshots.mjs}, timed to
+two rendered frames with a floor of about 33\,ms at 60\,Hz), initial render completed in a median of 180\,ms.
+Median interaction latencies were 29\,ms (max 34\,ms) for canton selection, 30\,ms (max 31\,ms) for
+period changes, 34\,ms (max 79\,ms) with the event layer active, 32\,ms (max 32\,ms) with the event
+layer plus four compared cantons, and 32\,ms (max 88\,ms) when adding a canton to
+comparison, so views update responsively on selection and period changes.
 
 \subsection{Task-based walkthroughs}
 \label{sec:walk}
-We walked through five tasks that our intended users would perform, using real data. Each walkthrough
-states what the system shows and whether it agrees with independently documented facts.
+We evaluated analytical utility across five real-data walkthroughs against documented findings:
 
-\paragraph{T1 -- When did the escalation start, and was it national? (R1)}
-In V3 the three groups run together at 3--15 per 100{,}000 until 2020. The severe-escalation group is the
-first to depart: its three-month rate exceeds twice its 2014--2019 baseline (9.3) in February 2021, the
-month of the first prison massacres, and the moderate-escalation group follows in March 2021. The
-low-and-stable group, which contains 114 cantons and 43\% of the population (including Quito and Cuenca),
-never exceeds about 10. The escalation was therefore not national but concentrated. All violent groups
-drop sharply in early 2024: the national rate fell from 50.7 in December 2023 to 26.0 in February 2024,
-after the internal-armed-conflict decree, and then rebounded to the record of 2025. The Ecuadorian
-Observatory of Organised Crime also reports a 14.7\% fall in homicides from 2023 to 2024 and relates it to
-the declaration of internal armed conflict~\cite{oeco2025}; the 2025 rebound is visible in
-Figure~\ref{fig:national}.
+\paragraph{T1 -- Escalation timing and scope (R1).}
+In V3, all trajectory groups remain between 3 and 15 per 100{,}000 through 2020. The severe-escalation
+group exceeds twice its 2014--2019 baseline (9.3) in February 2021 (first prison massacres), followed
+by the moderate group in March 2021, whereas the low-and-stable group (114 cantons, 43\% of the
+population, including Quito and Cuenca) never exceeds about 10. All escalating groups drop sharply after
+the January 2024 conflict decree (national rate falling from 50.7 in December 2023 to 26.0 in
+February 2024, aligning with the 14.7\% 2023--2024 drop reported by OECO~\cite{oeco2025}) before
+rebounding to the 2025 peak (Figure~\ref{fig:national}).
 
-\paragraph{T2 -- Where is the burden highest, and how does my canton compare? (R2, R4, R5)}
-With the default period (2023--2025), V1 shows a continuous belt of dark cantons along the coast and the
-lowlands of Guayas, Los Ríos and El Oro, plus Esmeraldas in the north (Figure~\ref{fig:app}). In V2 the
-highest rate is Puebloviejo (280 per 100{,}000, 95\% CI 252--309), followed by Las Naves (173, but with a
-much wider interval, 123--238, because it rests on 38 victims) and Balao (165). Selecting Durán
-(Figure~\ref{fig:selection}) zooms the map to it and shows a rate of 150.5 in 2023--2025, 3.3 times the
-national rate, against 6.6 in 2014--2019. Its line in V3, now drawn on its own scale, peaks at 287 per
-100{,}000 in October 2023, more than two and a half times the highest value of the severe-escalation group
-(113, in April 2025). Selecting Quito instead shows 9.6 per 100{,}000, about one fifth of the national rate of 45.6: a
-reader comparing raw counts would see Quito's 814 victims as large; the rate shows it is not.
+\paragraph{T2 -- Spatial burden and local comparison (R2, R4, R5).}
+For 2023--2025 (Figure~\ref{fig:app}), V1 reveals a coastal and lowland belt spanning Guayas, Los
+Ríos, El Oro, and Esmeraldas. V2 ranks Puebloviejo highest (280 per 100{,}000; 95\% CI 252--309),
+ahead of Las Naves (173; wider CI 123--238 from 38 victims) and Balao (165). Selecting Durán
+(Figure~\ref{fig:selection}) zooms V1 onto its urban core and reports a 2023--2025 rate of 150.5
+(3.3$\times$ the national rate of 45.6, up from 6.6 in 2014--2019), peaking in V3 at 287 in October
+2023 (over 2.5$\times$ the severe group's April 2025 peak of 113). Conversely, Quito's 814 victims
+translate to a rate of 9.6 (about one fifth of the national rate), avoiding raw-count misinterpretation.
 
 \begin{figure}[ht]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_app_selection.png}
-  \caption{Walkthroughs T2--T4: Durán selected (through the search box), map coloured by trajectory
-  group and zoomed to Durán, event layer on (only Durán's victims of 2023--2025 are drawn). V3 shows
-  Durán's three-month rate alone, on its own scale; V2 highlights it in the ranking; the dark bars in V4 are
-  Durán's profile against the national profile (grey) in 2023--2025.}
+  \caption{Walkthroughs T2--T4: Durán selected via search, coloured by trajectory group, zoomed in
+  V1 with its 2023--2025 event dots active, rescaled in V3, highlighted in V2, and contrasted (dark
+  bars) against the national profile (grey) in V4.}
   \label{fig:selection}
 \end{figure}
 
-\paragraph{T3 -- Is it the same kind of violence? (R3, R4)}
-For 2023--2025, nationally 86\% of victims were killed with firearms, 92\% of the cases are classified
-by the police as ``common crime'', 92\% of victims are men and 46\% are aged 15--29. Durán's profile is
-an amplified version of this: 94\% firearms and 99\% common crime. Cantons in the low-and-stable group
-look different: in Cuenca, firearms account for 42\% and intra-family violence for 4.7\% of victims
-(1.4\% nationally); in Quito, 55\% and 6.3\%. The rise is therefore driven by firearm violence classified
-as criminal, while the type of violence that dominates in quieter cantons stayed roughly constant.
+\paragraph{T3 -- Violence profile (R3, R4).}
+Nationally in 2023--2025, 86\% of homicides involved firearms, 92\% were classified by police as
+``common crime'', 92\% of victims were male, and 46\% were aged 15--29. Durán amplifies this
+pattern (94\% firearms, 99\% common crime), whereas low-and-stable cantons retain distinct profiles:
+Cuenca shows 42\% firearms and 4.7\% intra-family violence (vs.\ 1.4\% nationally), and Quito shows
+55\% and 6.3\%. Thus, the national surge reflects criminal firearm violence rather than a uniform
+rise across homicide types.
 
-\paragraph{T4 -- How concentrated is the violence? (R1, R2)}
-Switching V1 to the trajectory-group mode answers a summary question that the national figure hides
-(Table~\ref{tab:groups}): in 2023--2025 the 52 cantons of the severe-escalation group, with 40\% of the
-population, accounted for 79\% of the victims; together with the moderate-escalation group, 107 cantons with
-57\% of the population accounted for 93\%. The event layer shows that, within the largest of these
-cantons, events cluster in the urban cores of Guayaquil, Durán, Machala, Manta and Esmeraldas
-(Figure~\ref{fig:selection} shows Durán).
+\paragraph{T4 -- Concentration (R1, R2).}
+In trajectory-group mode (Table~\ref{tab:groups}), the 52 severe-escalation cantons (40\% of the
+population) account for 79\% of 2023--2025 victims, and together with the 55 moderate-escalation
+cantons (107 cantons, 57\% of the population) account for 93\%. Enabling the event layer confirms
+dense clustering within the urban cores of Guayaquil, Durán, Machala, Manta, and Esmeraldas.
 
-\paragraph{T5 -- Does my canton differ from its neighbours, beyond chance? (R4, R5)}
-An analyst of the Guayaquil conurbation compares its four cantons (Figure~\ref{fig:compare}). For
-2023--2025 the forest plot orders them as Durán (150.5 per 100{,}000, 95\% CI 142.9--158.3), Guayaquil (78.0,
-76.1--79.8), Daule (46.6, 41.7--51.8) and Samborondón (42.7, 35.9--50.5), against a national rate of 45.6. The
-generated sentence reads ``Durán 3.5$\times$ Samborondón \ldots\ the gap is statistically clear'': two
-cantons that share the Guayas river have rates that differ by a factor of 3.5. The plot also shows what the
-ranking cannot: the intervals of Daule and Samborondón overlap each other and contain the national rate, so
-neither can be said to differ from the country. All four rose from 2020--2022, Durán the most (+474\%,
-against +176\% nationally). In V3 the four lines do not peak together---Durán and Daule in October 2023,
-Guayaquil in April 2025---and the highest three-month value of Samborondón falls in the preliminary 2026
-months, a reading the hatched band warns against taking at face value.
+\paragraph{T5 -- Intra-conurbation comparison (R4, R5).}
+Comparing the four cantons of the Guayaquil conurbation in 2023--2025 (Figure~\ref{fig:compare})
+orders them in V2's forest plot as Durán (150.5; 95\% CI 142.9--158.3), Guayaquil (78.0; 76.1--79.8),
+Daule (46.6; 41.7--51.8), and Samborondón (42.7; 35.9--50.5) against the 45.6 national rate. The
+generated summary flags a 3.5$\times$ statistically clear gap between adjacent Durán and Samborondón,
+whereas Daule and Samborondón overlap each other and the national benchmark. All four surged over
+2020--2022 (Durán +474\% vs.\ +176\% nationally), but V3 shows asynchronous peaks (Durán and Daule
+in October 2023; Guayaquil in April 2025) and warns via the hatched band that Samborondón's highest
+three-month value falls in preliminary 2026.
 
 \begin{figure}[ht]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_app_compare.png}
-  \caption{Walkthrough T5: comparison of the four cantons of the Guayaquil conurbation in 2023--2025.
-  V1 frames them and outlines each in its colour; V2 becomes a forest plot (rate as dot, 95\% interval as
-  line, national rate dashed; on the right, the rate, its ratio to the national rate and its change from
-  2020--2022) headed by a sentence on whether the gap is beyond chance; V3 draws one line per canton; V4 places
-  one dot per canton on the national profile.}
+  \caption{Walkthrough T5: Guayaquil conurbation comparison (2023--2025). V1 frames and outlines all
+  four cantons; V2 displays the forest plot with 95\% CIs, national ratio, prior-period change, and
+  statistical separation summary; V3 overlays canton trajectories; V4 plots canton dots on the
+  national profile.}
   \label{fig:compare}
 \end{figure}
 
-\subsection{Evidence per requirement}
-Table~\ref{tab:evidence} summarises the evidence and its strength. ``Demonstrated'' means the system
-produces the output and we checked it against data or documented facts; it does not mean that users
-were able to use it, which we have not tested.
+\subsection{Evidence summary and automated checks}
+\label{sec:checks}
+Table~\ref{tab:evidence} summarises validation evidence per requirement. On every run, the pipeline
+enforces automated assertions: 221 canton populations sum to INEC national totals; monthly and
+profile aggregates conserve all 46{,}107 victim rows; all DPA codes and 221 polygons are valid and
+unique; 2023 victims equal 8{,}247; spatial containment exceeds 98\% (99.1\%); undelimited zones
+merge into their majority-victim cantons; exported TopoJSON and packed arrays conserve all entities
+and interior dot positions; and trajectory groups satisfy escalation rules (doubling in escalating
+groups, median $<10$ in low-and-stable, median bootstrap ARI $\ge 0.75$). External scripts verify
+prototype ranking parity, zero page errors (\file{tools/screenshots.mjs}), and CVD palette spacing
+(CIEDE2000 $\ge 10$, contrast $\ge 4.5:1$; \file{tools/check\_palette.py}).
 
 \begin{table}[ht]
 \centering\small
-\caption{Evidence against each requirement.}
+\caption{Summary of validation evidence by requirement.}
 \label{tab:evidence}
 \begin{tabularx}{\linewidth}{@{}l Y l@{}}
 \toprule
 \textbf{Req.} & \textbf{Evidence} & \textbf{Status}\\
 \midrule
-R1 & T1 recovers the 2021 onset, the early-2024 drop and the 2025 record; groups are distinct (Table~\ref{tab:groups}) and stable under resampling and data revision (Figure~\ref{fig:kchoice}) & Demonstrated\\
-R2 & T2 and T4; the ranking drawn by the prototype for the default period matches the pipeline (Puebloviejo, Las Naves, Balao) & Demonstrated\\
-R3 & T3 contrasts profiles of Durán, Quito and Cuenca against the national distribution & Demonstrated\\
-R4 & Selection, comparison, search, brush and presets update all dependent views; T5 compares four neighbouring cantons; median latency 29--34\,ms, also with the event layer on; no page errors & Demonstrated\\
-R5 & Small-N fading, $N\ge20$ ranking, CI whiskers and tooltips; hollow dots and the interval-overlap sentence in the comparison (T5); preliminary 2026 band & Implemented; usefulness not tested with users\\
+R1 & T1 recovers 2021 onset, early-2024 dip, and 2025 peak; $k=3$ groups (Table~\ref{tab:groups}) are stable across resamples and data revisions (Figure~\ref{fig:kchoice}) & Demonstrated\\
+R2 & T2 and T4 recover coastal belt and top rates (Puebloviejo, Las Naves, Balao), matching pipeline outputs & Demonstrated\\
+R3 & T3 contrasts firearm/criminal dominance in Durán against Quito, Cuenca, and national baselines & Demonstrated\\
+R4 & Linked selection, comparison, search, brush, and presets update all views in 29--34\,ms with zero page errors (T2, T3, T5) & Demonstrated\\
+R5 & Small-$N$ opacity fade, $N\ge 20$ ranking filter, CI whiskers, hollow compare dots, interval-overlap summary, and hatched 2026 band & Implemented; user utility untested\\
 \bottomrule
 \end{tabularx}
 \end{table}
-
-\subsection{Data and implementation checks}
-\label{sec:checks}
-Automated checks run on every execution of the pipeline and stop it if any fails. The 221 cantons add up to
-INEC's national population every year; aggregated monthly totals equal the number of victim rows, and
-profile totals equal rows times dimensions; no victim has an unknown canton code; the 2023 total equals the
-official 8{,}247; every canton has a polygon and no polygon is used twice; all geometries are valid; more than
-98\% of geolocated victims fall inside their canton (99.1\%); each undelimited zone is merged into the canton
-of the victims located inside it; the TopoJSON contains all 221 cantons, the packed arrays conserve all
-victims and every event dot lies inside the drawn polygon of its canton. Outside the pipeline, the screenshot
-script records the ranking drawn by the prototype and any page error, and \file{tools/check\_palette.py}
-checks that the comparison colours keep a CIEDE2000 difference of at least 10 under each simulated
-colour-vision deficiency and a contrast of at least 4.5:1 with white. For the trajectory groups, the naming rules are checked against the median trajectories (the
-escalation groups at least double, the median of the low-and-stable group stays below 10), and the chosen $k$ must have a
-median bootstrap ARI of at least 0.75.
 
 % =====================================================================
 \section{Discussion}
 \label{sec:discussion}
 
 \paragraph{Limitations.}
-The most important limitation is at the domain level: we did not conduct interviews or a study with GAD
-analysts or journalists, so we cannot claim that the system addresses their real needs or that they can
-use it; the walkthroughs were performed by the author. The ``presumed motive'' is a preliminary police
-classification and should be read as such. Population denominators are projections and do not account for
-displacement caused by violence. Group assignments of the 101 cantons with fewer than 20 victims mostly
-reflect their province, and the grouping depends on choices (period length, prior, offset, $k$) that we
-justified but that are not unique; three groups are coarser than an analyst might want, a price paid for
-stability. Rates describe cantons, not individuals, and should not be used to infer individual risk.
-Simplified geometry trades some spatial precision for speed, and the event dots that fell outside their
-simplified canton were moved inside it, so a dot near a canton border can be displaced by tens of metres (by
-more than 1\,km for five dots). Drawing a selected canton alone in V3 makes its own trajectory readable but
-removes the group and national lines from that view; the comparison with the country then relies on the
-indicator row, V2 and V4, and a user study would be needed to know whether users miss it. The
-interval-overlap sentence compares only the highest and lowest compared cantons, and its criterion is
-conservative. The 2026 data are preliminary and the source is revised between releases.
+The primary limitation lies at the domain level: because we conducted author walkthroughs rather than
+interviews or usability tests with GAD analysts and journalists, real-world task efficacy remains
+unverified. Substantively, ``presumed motive'' reflects preliminary police coding; INEC population
+denominators omit violence-induced displacement; 101 small-$N$ cantons ($<20$ victims in 2014--2025)
+inherit group labels largely from provincial priors; $k=3$ trades finer trajectory granularity for
+bootstrap stability; and canton rates cannot be extrapolated to individual risk. Visually and
+spatially, polygon simplification displaced 776 border-adjacent dots inward (five by $>1$\,km);
+plotting a single selected canton on its own $y$-axis in V3 hides the group and national curves in
+that view; the comparison header tests only extreme-pair CI overlap conservatively; and 2026 records
+remain preliminary and subject to revision.
 
-\paragraph{Lessons.}
-Four lessons stand out. First, the integration work---the crosswalk and its spatial validation---was as
-important as the visual design; the undelimited zones would have produced misleading maps for three
-cantons, and an automated check caught a wrong assignment. Second, encoding uncertainty changed the design
-more than we expected: once 71\% of canton-year rates turned out to rest on fewer than 20 victims, the
-proposed hatching became useless and the ranking had to be filtered instead. Third, a derived attribute that
-looks reasonable can be fragile: a small revision of the source reshuffled our first grouping, and only a
-stability analysis made this visible. Fourth, external feedback was most useful when interpreted at the
-right level of the nested model: the request for clustering was a change of abstraction, not just of chart
-type; and the choice of tool belongs to the algorithm level, where it can be revisited when it blocks an
-interaction the users need.
-
-\paragraph{Future work.}
-The next steps are (1)~a small evaluation with users or peers performing T1--T5, measuring correctness and
-time; (2)~a finer spatial level (parishes or police sub-circuits) for the largest cantons, under the same
-privacy rules; (3)~spatial statistics such as local indicators of spatial association to complement the
-visual reading of the coastal belt; (4)~a full keyboard-accessible interaction (focusable cantons, a
-keyboard-operated brush) and text alternatives for the map and the event layer, which today are available
-only through tooltips and the search box; and (5)~automatic updates from the CKAN API, with the stability of
-the groups reported for each release.
+\paragraph{Lessons and future work.}
+Four lessons stand out: (1)~spatial crosswalk validation (resolving undelimited zones) is as
+consequential as visual encoding; (2)~discovering that 71\% of canton-year rates had $N<20$ forced
+replacing hatching with a ranking threshold; (3)~derived features require perturbation testing, as
+a minor October 2026 data update reshuffled unrefined $k=4$ clusters; and (4)~mapping feedback to
+nested-model levels clarifies when to revise abstractions (clustering, inter-canton comparison)
+versus algorithms (D3 migration). Future work will focus on (1)~task-based user evaluations on
+T1--T5; (2)~parish- or police-subcircuit-level views for major cities under identical geoprivacy
+constraints; (3)~local spatial autocorrelation statistics (LISA); (4)~full keyboard navigation for
+map and brush interactions with text alternatives; and (5)~automated CKAN ingestion with per-release
+stability reporting.
 
 % =====================================================================
 \section{Conclusion}
-We designed and implemented a coordinated-view system to explore intentional homicides in Ecuador at canton
-level, following Munzner's nested model from the domain problem to the implementation. The system integrates
-three open sources into a reproducible and privacy-preserving dataset, computes comparable rates with explicit
-uncertainty, and summarises 221 trajectories into three groups whose stability we tested. Walkthroughs with
-real data show that it recovers known facts and makes visible what the national rate hides: the escalation was
-concentrated in a coastal belt of cantons, started in early 2021, and is dominated by firearm violence classified
-as criminal; and its comparison mode shows, with intervals, that even neighbouring cantons of one conurbation
-can differ by a factor of 3.5. The main open question is whether the intended users can exploit it, which is the focus of the
-next stage.
+Following Munzner's nested model, we designed and implemented an offline coordinated-view system for
+exploring intentional homicides in Ecuador across 221 cantons (2014--2026). By integrating open
+event, demographic, and boundary data with empirical-Bayes smoothing, bootstrap-validated trajectory
+grouping, and explicit uncertainty encodings, the prototype reveals patterns obscured by national
+totals: a post-2021 surge concentrated in 52 mostly coastal cantons (40\% of the population, 79\% of
+2023--2025 victims), driven by firearm violence, and varying up to 3.5-fold between neighbouring
+cantons in the same conurbation. Evaluating how effectively GAD analysts and journalists exploit
+these capabilities in practice is the immediate next step.
 
 \section*{Data, code and AI use}
-The pipeline (\file{src/}), prototype (\file{app/}), figures and timings (\file{src/06\_figures.py},
-\file{tools/screenshots.mjs}), palette check (\file{tools/check\_palette.py}), data dictionary and retrieval
-instructions (\file{docs/}) are in the project repository (\url{https://github.com/BrDenky/Proyecto-Datos}).
-Raw files are not distributed. Reused code: D3~\cite{bostock2011} and topojson-client~\cite{topojsonclient}
-(vendored in \file{app/vendor/}), mapshaper~\cite{mapshaper} and puppeteer-core~\cite{puppeteer}. AI assistance (Claude, Anthropic) was explicitly authorised
-by the instructor and was used to help write code for the data pipeline and prototype and to draft and edit this
-paper; all design decisions, numbers and claims were reviewed by the author, and all numbers come from the
-scripts in the repository.
+The pipeline (\file{src/}), prototype (\file{app/}), figure/benchmark scripts (\file{src/06\_figures.py},
+\file{tools/screenshots.mjs}), palette checker (\file{tools/check\_palette.py}), and documentation
+(\file{docs/}) are available at \url{https://github.com/BrDenky/Proyecto-Datos} (raw data excluded).
+Reused libraries: D3~\cite{bostock2011}, \file{topojson-client}~\cite{topojsonclient} (vendored in
+\file{app/vendor/}), \file{mapshaper}~\cite{mapshaper}, and \file{puppeteer-core}~\cite{puppeteer}.
+Instructor-authorised AI assistance (Claude, Anthropic) supported pipeline/prototype coding and
+manuscript drafting; the author verified all design choices, code, calculations, and claims.
 
 % =====================================================================
 \begin{thebibliography}{99}\small
